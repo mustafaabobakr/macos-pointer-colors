@@ -3,10 +3,9 @@ import Metal
 import MetalFX
 import MetalPerformanceShaders
 
-/// Enlarges part of a picture on the graphics chip, either with Lanczos scaling then an unsharp
-/// mask, or with Apple's MetalFX then AMD's contrast adaptive sharpening, so edges stay crisper
-/// than the display's plain smoothing. Shared
-/// by the zoom and its Preferences preview, so the preview shows exactly what the zoom draws.
+/// Enlarges part of a picture on the graphics chip, with Lanczos scaling or Apple's MetalFX, then
+/// an unsharp mask, so edges stay crisper than the display's plain smoothing. Shared by the zoom and
+/// its Preferences preview, so the preview shows exactly what the zoom draws.
 ///
 /// Colors pass through untouched: the kernels work on the pixels' own values, with no color management.
 @MainActor
@@ -15,9 +14,8 @@ final class SharpEnlarger {
 
     let device: MTLDevice
     let queue: MTLCommandQueue
-    /// Whether this graphics chip runs MetalFX and its sharpening; without it a MetalFX choice shows smoothed.
+    /// Whether this graphics chip runs MetalFX; without it a MetalFX choice shows smoothed.
     let runsMetalFX: Bool
-    private let casSharpener: ContrastAdaptiveSharpener?
     private let lanczos: MPSImageLanczosScale
     private let subtract: MPSImageSubtract
     private var blur: MPSImageGaussianBlur?
@@ -30,8 +28,7 @@ final class SharpEnlarger {
               let queue = device.makeCommandQueue() else { return nil }
         self.device = device
         self.queue = queue
-        casSharpener = ContrastAdaptiveSharpener(device: device)
-        runsMetalFX = MTLFXSpatialScalerDescriptor.supportsDevice(device) && casSharpener != nil
+        runsMetalFX = MTLFXSpatialScalerDescriptor.supportsDevice(device)
         lanczos = MPSImageLanczosScale(device: device)
         // Past the capture's edges, its edge pixels repeat rather than black.
         lanczos.edgeMode = .clamp
@@ -68,16 +65,23 @@ final class SharpEnlarger {
         var transform = MPSScaleTransform(scaleX: scaleX, scaleY: scaleY,
                                           translateX: -crop.minX * scaleX, translateY: -crop.minY * scaleY)
         let scaled = temporary(like: target, on: buffer, reads: 2)
-        let blurred = temporary(like: target, on: buffer, reads: 1)
         withUnsafePointer(to: &transform) { transform in
             lanczos.scaleTransform = transform
             lanczos.encode(commandBuffer: buffer, sourceImage: MPSImage(texture: source, featureChannels: 4), destinationImage: scaled)
             lanczos.scaleTransform = nil
         }
-        blurKernel(sigma: Float(max(scaleY * 0.8, 1))).encode(commandBuffer: buffer, sourceImage: scaled, destinationImage: blurred)
+        encodeUnsharpMask(scaled, scale: scaleY, sharpening: sharpening, into: target, on: buffer)
+    }
+
+    /// An unsharp mask on an already enlarged `picture`, written to `target`: the picture plus
+    /// `sharpening` times its difference from a blur of it, the blur as wide as 0.8 of `scale` pixels.
+    private func encodeUnsharpMask(_ picture: MPSImage, scale: Double, sharpening: Double, into target: MTLTexture,
+                                   on buffer: MTLCommandBuffer) {
+        let blurred = temporary(like: target, on: buffer, reads: 1)
+        blurKernel(sigma: Float(max(scale * 0.8, 1))).encode(commandBuffer: buffer, sourceImage: picture, destinationImage: blurred)
         subtract.primaryScale = Float(1 + sharpening)
         subtract.secondaryScale = Float(sharpening)
-        subtract.encode(commandBuffer: buffer, primaryImage: scaled, secondaryImage: blurred,
+        subtract.encode(commandBuffer: buffer, primaryImage: picture, secondaryImage: blurred,
                         destinationImage: MPSImage(texture: target, featureChannels: 4))
     }
 
@@ -101,11 +105,11 @@ final class SharpEnlarger {
     // MARK: MetalFX
 
     /// The part, rounded to whole pixels of the capture, copied into a picture of exactly its size,
-    /// enlarged by MetalFX, then sharpened by AMD's contrast adaptive sharpening into `target`.
-    /// MetalFX reads past the content it's given, so the copy is exactly the part: pixels left over
-    /// in a bigger picture would show along the edges.
+    /// enlarged by MetalFX, then sharpened into `target` with Sharper's unsharp mask. MetalFX reads
+    /// past the content it's given, so the copy is exactly the part: pixels left over in a bigger
+    /// picture would show along the edges.
     private func encodeMetalFX(_ source: MTLTexture, part: CGRect, into target: MTLTexture, on buffer: MTLCommandBuffer) {
-        guard runsMetalFX, let casSharpener else { return }
+        guard runsMetalFX else { return }
         let crop = PixelRect(part, width: source.width, height: source.height)
         let size = MetalFXStage.Size(inputWidth: crop.width, inputHeight: crop.height,
                                      outputWidth: target.width, outputHeight: target.height)
@@ -119,11 +123,14 @@ final class SharpEnlarger {
         stage.scaler.inputContentWidth = crop.width
         stage.scaler.inputContentHeight = crop.height
         stage.scaler.encode(commandBuffer: buffer)
-        casSharpener.encode(stage.enlarged, sharpness: Self.metalFXSharpness, into: target, on: buffer)
+        let scale = Double(target.height) / Double(crop.height)
+        encodeUnsharpMask(MPSImage(texture: stage.enlarged, featureChannels: 4), scale: scale,
+                          sharpening: Self.metalFXSharpening, into: target, on: buffer)
     }
 
-    /// Full strength, as tried against Sharper: it scored closer to the real text at 2× and 3×.
-    private static let metalFXSharpness: Float = 1
+    /// Sharper's strength. Against the Mac's own drawing of the same text, MetalFX with it came out
+    /// almost as crisp as Sharper and a little closer to the real text, at 2× and 3×.
+    private static let metalFXSharpening = 1.0
 
     /// The scaler and input picture for `size`, made the first time it's needed (about a quarter of a
     /// millisecond, measured on an M4 Max). Kept for the sizes in use; a zoom that grows asks for new
