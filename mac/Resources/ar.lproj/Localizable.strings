@@ -593,8 +593,8 @@
 "Thin light or dark outlines can show along edges." = "قد تظهر خطوط رفيعة فاتحة أو داكنة على طول الحواف.";
 "The same extra graphics work as Sharp." = "عمل الرسوميات الإضافي نفسه الذي يقوم به حاد.";
 "MetalFX" = "MetalFX";
-"Apple's own enlarger, built into macOS." = "أداة التكبير الخاصة بـApple، مدمجة في macOS.";
-"Less work for the graphics chip than Sharp and Sharper." = "عمل أقل لشريحة الرسوميات من حاد وأكثر حدة.";
+"Apple's own enlarger, then AMD's sharpening, which sharpens edges only where they need it." = "أداة التكبير الخاصة بـApple، ثم توضيح AMD الذي يوضّح الحواف فقط حيث تحتاج إلى ذلك.";
+"Closer to the real text than Sharper." = "أقرب إلى النص الحقيقي من أكثر حدة.";
 "Whole-pixel steps" = "خطوات بكسل كامل";
 "Sharp glides" = "انسياب مع حاد";
 "MetalFX while moving (test)" = "MetalFX أثناء الحركة (تجربة)";

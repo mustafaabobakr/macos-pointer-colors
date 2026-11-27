@@ -740,6 +740,24 @@ final class ZoomSharpenerTests: XCTestCase {
         }
     }
 
+    /// AMD's sharpening leaves a flat colour as it is and makes an edge steeper: either side of a
+    /// step from dark grey to light grey moves away from the other.
+    func testContrastAdaptiveSharpeningSteepensEdges() throws {
+        let enlarger = try XCTUnwrap(SharpEnlarger.shared)
+        let sharpener = try XCTUnwrap(ContrastAdaptiveSharpener(device: enlarger.device))
+        let dark: [UInt8] = [60, 60, 60, 255], light: [UInt8] = [180, 180, 180, 255]
+        let source = capture(width: 16, height: 16, top: light, bottom: dark)
+        let target = capture(width: 16, height: 16)
+        let buffer = try XCTUnwrap(enlarger.queue.makeCommandBuffer())
+        sharpener.encode(try texture(source, enlarger.device), sharpness: 1, into: try texture(target, enlarger.device), on: buffer)
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        XCTAssertEqual(pixel(target, x: 8, y: 2), light, "flat light area unchanged")
+        XCTAssertEqual(pixel(target, x: 8, y: 13), dark, "flat dark area unchanged")
+        XCTAssertGreaterThan(pixel(target, x: 8, y: 7)[0], light[0], "the light side of the edge gets lighter")
+        XCTAssertLessThan(pixel(target, x: 8, y: 8)[0], dark[0], "the dark side of the edge gets darker")
+    }
+
     /// The layer has no color profile, so the window server shows its pixels as they are, in the
     /// display's own colors; it stays hidden until it shows a picture.
     func testTheLayerShowsDisplayColorsOnceDrawn() throws {

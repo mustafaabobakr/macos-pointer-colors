@@ -7,7 +7,7 @@ enum ZoomUpscaling: String, CaseIterable, Identifiable {
     case sharp
     /// The same, sharpened more.
     case sharper
-    /// Apple's MetalFX enlarger, from whole pixels of the capture.
+    /// Apple's MetalFX enlarger, from whole pixels of the capture, then AMD's contrast adaptive sharpening.
     case metalFX
 
     var id: Self { self }
@@ -46,8 +46,8 @@ enum ZoomUpscaling: String, CaseIterable, Identifiable {
         case .sharp: [String(localized: "Text and thin lines stay crisper."),
                       String(localized: "Sharpened lightly, so edges keep their look.")]
         case .sharper: [String(localized: "The crispest text and lines.")]
-        case .metalFX: [String(localized: "Apple's own enlarger, built into macOS."),
-                        String(localized: "Less work for the graphics chip than Sharp and Sharper.")]
+        case .metalFX: [String(localized: "Apple's own enlarger, then AMD's sharpening, which sharpens edges only where they need it."),
+                        String(localized: "Closer to the real text than Sharper.")]
         }
     }
 
@@ -66,7 +66,8 @@ enum ZoomUpscaling: String, CaseIterable, Identifiable {
 enum ZoomEnlargement: Hashable, Sendable {
     /// Lanczos scaling, then an unsharp mask that adds `sharpening` times the picture's difference from a blur of it.
     case lanczos(sharpening: Double)
-    /// Apple's MetalFX spatial scaler, from the part rounded to whole pixels of the capture.
+    /// Apple's MetalFX spatial scaler, from the part rounded to whole pixels of the capture, then
+    /// AMD's contrast adaptive sharpening at full strength.
     case metalFX
 }
 

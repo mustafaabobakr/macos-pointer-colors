@@ -4,7 +4,8 @@ import MetalFX
 import MetalPerformanceShaders
 
 /// Enlarges part of a picture on the graphics chip, either with Lanczos scaling then an unsharp
-/// mask, or with Apple's MetalFX, so edges stay crisper than the display's plain smoothing. Shared
+/// mask, or with Apple's MetalFX then AMD's contrast adaptive sharpening, so edges stay crisper
+/// than the display's plain smoothing. Shared
 /// by the zoom and its Preferences preview, so the preview shows exactly what the zoom draws.
 ///
 /// Colors pass through untouched: the kernels work on the pixels' own values, with no color management.
@@ -14,8 +15,9 @@ final class SharpEnlarger {
 
     let device: MTLDevice
     let queue: MTLCommandQueue
-    /// Whether this graphics chip runs MetalFX; without it a MetalFX choice shows smoothed.
+    /// Whether this graphics chip runs MetalFX and its sharpening; without it a MetalFX choice shows smoothed.
     let runsMetalFX: Bool
+    private let casSharpener: ContrastAdaptiveSharpener?
     private let lanczos: MPSImageLanczosScale
     private let subtract: MPSImageSubtract
     private var blur: MPSImageGaussianBlur?
@@ -28,7 +30,8 @@ final class SharpEnlarger {
               let queue = device.makeCommandQueue() else { return nil }
         self.device = device
         self.queue = queue
-        runsMetalFX = MTLFXSpatialScalerDescriptor.supportsDevice(device)
+        casSharpener = ContrastAdaptiveSharpener(device: device)
+        runsMetalFX = MTLFXSpatialScalerDescriptor.supportsDevice(device) && casSharpener != nil
         lanczos = MPSImageLanczosScale(device: device)
         // Past the capture's edges, its edge pixels repeat rather than black.
         lanczos.edgeMode = .clamp
@@ -97,11 +100,12 @@ final class SharpEnlarger {
 
     // MARK: MetalFX
 
-    /// The part, rounded to whole pixels of the capture, copied into a picture of exactly its size and
-    /// enlarged by MetalFX into `target`. MetalFX reads past the content it's given, so the copy is
-    /// exactly the part: pixels left over in a bigger picture would show along the edges.
+    /// The part, rounded to whole pixels of the capture, copied into a picture of exactly its size,
+    /// enlarged by MetalFX, then sharpened by AMD's contrast adaptive sharpening into `target`.
+    /// MetalFX reads past the content it's given, so the copy is exactly the part: pixels left over
+    /// in a bigger picture would show along the edges.
     private func encodeMetalFX(_ source: MTLTexture, part: CGRect, into target: MTLTexture, on buffer: MTLCommandBuffer) {
-        guard runsMetalFX else { return }
+        guard runsMetalFX, let casSharpener else { return }
         let crop = PixelRect(part, width: source.width, height: source.height)
         let size = MetalFXStage.Size(inputWidth: crop.width, inputHeight: crop.height,
                                      outputWidth: target.width, outputHeight: target.height)
@@ -111,11 +115,15 @@ final class SharpEnlarger {
                   to: stage.input, destinationSlice: 0, destinationLevel: 0, destinationOrigin: MTLOrigin())
         blit.endEncoding()
         stage.scaler.colorTexture = stage.input
-        stage.scaler.outputTexture = target
+        stage.scaler.outputTexture = stage.enlarged
         stage.scaler.inputContentWidth = crop.width
         stage.scaler.inputContentHeight = crop.height
         stage.scaler.encode(commandBuffer: buffer)
+        casSharpener.encode(stage.enlarged, sharpness: Self.metalFXSharpness, into: target, on: buffer)
     }
+
+    /// Full strength, as tried against Sharper: it scored closer to the real text at 2× and 3×.
+    private static let metalFXSharpness: Float = 1
 
     /// The scaler and input picture for `size`, made the first time it's needed (about a quarter of a
     /// millisecond, measured on an M4 Max). Kept for the sizes in use; a zoom that grows asks for new
@@ -132,7 +140,8 @@ final class SharpEnlarger {
     private static let metalFXStagesKept = 8
 }
 
-/// A MetalFX spatial scaler for one input and output size, with the input picture it reads.
+/// A MetalFX spatial scaler for one input and output size, with the input picture it reads and
+/// the enlarged picture it writes, which the sharpening then reads.
 private struct MetalFXStage {
     struct Size: Hashable {
         let inputWidth: Int, inputHeight: Int, outputWidth: Int, outputHeight: Int
@@ -140,6 +149,7 @@ private struct MetalFXStage {
 
     let scaler: MTLFXSpatialScaler
     let input: MTLTexture
+    let enlarged: MTLTexture
 
     init?(_ size: Size, device: MTLDevice) {
         let descriptor = MTLFXSpatialScalerDescriptor()
@@ -156,9 +166,14 @@ private struct MetalFXStage {
                                                                height: size.inputHeight, mipmapped: false)
         texture.usage = scaler.colorTextureUsage
         texture.storageMode = .private
-        guard let input = device.makeTexture(descriptor: texture) else { return nil }
+        let output = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: size.outputWidth,
+                                                              height: size.outputHeight, mipmapped: false)
+        output.usage = scaler.outputTextureUsage.union(.shaderRead)
+        output.storageMode = .private
+        guard let input = device.makeTexture(descriptor: texture), let enlarged = device.makeTexture(descriptor: output) else { return nil }
         self.scaler = scaler
         self.input = input
+        self.enlarged = enlarged
     }
 }
 
