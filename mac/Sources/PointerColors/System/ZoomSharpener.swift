@@ -3,8 +3,8 @@
 import Metal
 import QuartzCore
 
-/// Shows the part of a screen capture a zoom shows at the zoom's own pixel size, sharpened by
-/// `SharpEnlarger`, in a Metal layer of its own.
+/// Shows the part of a screen capture a zoom shows at the zoom's own pixel size, enlarged by
+/// `SharpEnlarger` (Lanczos and sharpening, or MetalFX), in a Metal layer of its own.
 ///
 /// Each picture shows in the same display frame as the lens moves or grows, so it always matches
 /// where the lens is: the layer presents with the frame's other changes. The main thread only queues
@@ -30,7 +30,7 @@ final class ZoomSharpener {
         let frame: Int
         let part: CGRect
         let size: CGSize
-        let sharpening: Double
+        let enlargement: ZoomEnlargement
     }
 
     init?() {
@@ -46,17 +46,23 @@ final class ZoomSharpener {
         layer.isHidden = true
     }
 
-    /// Shows `part` (units of the capture, from its top left) of `frame` drawn at `size` pixels, with
-    /// the current Core Animation transaction. `number` counts the capture's frames, so a new one is drawn.
-    func show(_ frame: HeldFrame, number: Int, part: CGRect, size: CGSize, sharpening: Double) {
+    /// Whether this graphics chip can draw `enlargement`; MetalFX needs a chip that runs it.
+    func canDraw(_ enlargement: ZoomEnlargement) -> Bool {
+        enlarger.canDraw(enlargement)
+    }
+
+    /// Shows `part` (units of the capture, from its top left) of `frame` drawn at `size` pixels by
+    /// `enlargement`, with the current Core Animation transaction. `number` counts the capture's
+    /// frames, so a new one is drawn.
+    func show(_ frame: HeldFrame, number: Int, part: CGRect, size: CGSize, enlargement: ZoomEnlargement) {
         let size = CGSize(width: max(size.width.rounded(), 1), height: max(size.height.rounded(), 1))
-        let job = Job(frame: number, part: part, size: size, sharpening: sharpening)
+        let job = Job(frame: number, part: part, size: size, enlargement: enlargement)
         guard job != lastJob else { return }
         if layer.drawableSize != size { layer.drawableSize = size }
         guard let texture = texture(of: frame, number: number), let drawable = layer.nextDrawable(),
               let buffer = enlarger.queue.makeCommandBuffer() else { return }
         lastJob = job
-        enlarger.encode(texture, part: part, sharpening: sharpening, into: drawable.texture, on: buffer)
+        enlarger.encode(texture, part: part, enlargement: enlargement, into: drawable.texture, on: buffer)
         // The frame stays held while it's read, so the capture can't paint over it meanwhile.
         buffer.addCompletedHandler { _ in withExtendedLifetime(frame) {} }
         buffer.commit()

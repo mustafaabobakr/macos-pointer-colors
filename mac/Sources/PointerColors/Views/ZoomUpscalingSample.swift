@@ -16,9 +16,9 @@ enum ZoomUpscalingSample {
         let screen = CGSize(width: shown.width.rounded(.up), height: shown.height.rounded(.up))
         guard let text = screenText(pixels: screen, scale: scale, dark: dark) else { return nil }
         let part = CGRect(x: 0, y: 0, width: shown.width / screen.width, height: shown.height / screen.height)
-        guard let sharpening = upscaling.sharpening else { return smooth(text, part: part, size: pixels) }
-        // Without a graphics chip that can sharpen, the zoom shows smoothed, and so does this.
-        return sharp(text, part: part, size: pixels, sharpening: sharpening) ?? smooth(text, part: part, size: pixels)
+        guard let enlargement = upscaling.enlargement else { return smooth(text, part: part, size: pixels) }
+        // Without a graphics chip that can draw it, the zoom shows smoothed, and so does this.
+        return enlarged(text, part: part, size: pixels, enlargement: enlargement) ?? smooth(text, part: part, size: pixels)
     }
 
     /// `part` of `text` (units of it, from its top left) stretched to `size` pixels with the plain
@@ -35,13 +35,14 @@ enum ZoomUpscalingSample {
         return context.createCGImage(image, from: CGRect(origin: .zero, size: size), format: .RGBA8, colorSpace: colorSpace)
     }
 
-    /// `part` of `text` enlarged to `size` pixels by the zoom's own `SharpEnlarger`.
-    private static func sharp(_ text: CGImage, part: CGRect, size: CGSize, sharpening: Double) -> CGImage? {
-        guard let enlarger = SharpEnlarger.shared, let buffer = enlarger.queue.makeCommandBuffer(),
+    /// `part` of `text` enlarged to `size` pixels by the zoom's own `SharpEnlarger`; nil without a
+    /// graphics chip that can draw `enlargement`.
+    private static func enlarged(_ text: CGImage, part: CGRect, size: CGSize, enlargement: ZoomEnlargement) -> CGImage? {
+        guard let enlarger = SharpEnlarger.shared, enlarger.canDraw(enlargement), let buffer = enlarger.queue.makeCommandBuffer(),
               let source = SurfaceBitmap(width: text.width, height: text.height, device: enlarger.device),
               let target = SurfaceBitmap(width: Int(size.width), height: Int(size.height), device: enlarger.device) else { return nil }
         source.draw(text)
-        enlarger.encode(source.texture, part: part, sharpening: sharpening, into: target.texture, on: buffer)
+        enlarger.encode(source.texture, part: part, enlargement: enlargement, into: target.texture, on: buffer)
         buffer.commit()
         buffer.waitUntilCompleted()
         return target.image()
@@ -78,7 +79,8 @@ private struct SurfaceBitmap {
         guard let surface = IOSurfaceCreate([kIOSurfaceWidth: width, kIOSurfaceHeight: height, kIOSurfaceBytesPerElement: 4,
                                              kIOSurfacePixelFormat: kCVPixelFormatType_32BGRA] as CFDictionary) else { return nil }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
-        descriptor.usage = [.shaderRead, .shaderWrite]
+        // MetalFX writes its picture as a render target.
+        descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
         guard let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0) else { return nil }
         self.surface = surface
         self.texture = texture

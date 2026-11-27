@@ -592,6 +592,13 @@
 "The crispest text and lines." = "أوضح نص وخطوط.";
 "Thin light or dark outlines can show along edges." = "قد تظهر خطوط رفيعة فاتحة أو داكنة على طول الحواف.";
 "The same extra graphics work as Sharp." = "عمل الرسوميات الإضافي نفسه الذي يقوم به حاد.";
+"MetalFX" = "MetalFX";
+"Apple's own enlarger, built into macOS." = "أداة التكبير الخاصة بـApple، مدمجة في macOS.";
+"Less work for the graphics chip than Sharp and Sharper." = "عمل أقل لشريحة الرسوميات من حاد وأكثر حدة.";
+"Whole-pixel steps" = "خطوات بكسل كامل";
+"Sharp glides" = "انسياب مع حاد";
+"MetalFX while moving (test)" = "MetalFX أثناء الحركة (تجربة)";
+"MetalFX starts its picture on a whole pixel, so while the zoom grows or follows the pointer, the picture moves in small steps. Sharp glides draws as Sharp while it moves and switches to MetalFX once it stands still." = "يبدأ MetalFX صورته عند بكسل كامل، لذا تتحرك الصورة بخطوات صغيرة أثناء نمو التكبير أو تتبّعه للمؤشر. أما «انسياب مع حاد» فيرسم مثل حاد أثناء الحركة ثم ينتقل إلى MetalFX حين يثبت.";
 "Lens position" = "موضع العدسة";
 "Where the lens sits next to the pointer. Move the pointer over a card to try it." = "مكان العدسة بجوار المؤشر. حرّك المؤشر فوق بطاقة لتجربتها.";
 "On the pointer" = "على المؤشر";

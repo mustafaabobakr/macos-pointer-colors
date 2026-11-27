@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Smooth, Sharp and Sharper as cards side by side: each with a sample enlarged that way at the
+/// Smooth, Sharp, Sharper and MetalFX as cards side by side: each with a sample enlarged that way at the
 /// zoom amount, and what it does well and what it costs. The chosen one is outlined.
 struct ZoomUpscalingPicker: View {
     @Binding var selection: ZoomUpscaling

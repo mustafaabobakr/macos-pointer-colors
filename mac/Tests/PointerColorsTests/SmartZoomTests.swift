@@ -540,6 +540,42 @@ final class ZoomHoldForLaserTests: XCTestCase {
         XCTAssertEqual(MagicMouseZoom(defaults: target).upscaling, .sharper)
     }
 
+    func testMetalFXAndItsMotionAreSavedAndBackedUp() throws {
+        let (source, sourceName) = makeDefaults()
+        let zoom = MagicMouseZoom(defaults: source)
+        XCTAssertEqual(zoom.metalFXMotion, .steps)
+        zoom.upscaling = .metalFX
+        zoom.metalFXMotion = .glides
+        let reopened = MagicMouseZoom(defaults: source)
+        XCTAssertEqual(reopened.upscaling, .metalFX)
+        XCTAssertEqual(reopened.metalFXMotion, .glides)
+        let data = try SettingsBackup(defaults: source, domain: sourceName).export(launchAtLogin: false)
+        let (target, targetName) = makeDefaults()
+        try SettingsBackup(defaults: target, domain: targetName).restore(from: data)
+        let restored = MagicMouseZoom(defaults: target)
+        XCTAssertEqual(restored.upscaling, .metalFX)
+        XCTAssertEqual(restored.metalFXMotion, .glides)
+    }
+
+    /// Each frame's enlargement: MetalFX set to glide draws as Sharp only while the part moves.
+    func testMetalFXGlidesAsSharpOnlyWhileMoving() {
+        XCTAssertEqual(ZoomUpscaling.metalFX.enlargement(moving: true, motion: .glides), .lanczos(sharpening: 0.5))
+        XCTAssertEqual(ZoomUpscaling.metalFX.enlargement(moving: false, motion: .glides), .metalFX)
+        XCTAssertEqual(ZoomUpscaling.metalFX.enlargement(moving: true, motion: .steps), .metalFX)
+        XCTAssertEqual(ZoomUpscaling.sharper.enlargement(moving: true, motion: .glides), .lanczos(sharpening: 1))
+        XCTAssertNil(ZoomUpscaling.smooth.enlargement(moving: true, motion: .glides))
+    }
+
+    /// MetalFX's part is rounded to whole pixels, kept at least one pixel and inside the picture.
+    func testPixelRectRoundsAndStaysInside() {
+        XCTAssertEqual(PixelRect(CGRect(x: 0.25, y: 0.5, width: 0.5, height: 0.25), width: 100, height: 40),
+                       PixelRect(x: 25, y: 20, width: 50, height: 10))
+        XCTAssertEqual(PixelRect(CGRect(x: 0.104, y: 0, width: 0.5, height: 1), width: 100, height: 40).x, 10)
+        XCTAssertEqual(PixelRect(CGRect(x: 0.9, y: 0.9, width: 0.3, height: 0.3), width: 100, height: 40),
+                       PixelRect(x: 70, y: 28, width: 30, height: 12))
+        XCTAssertEqual(PixelRect(CGRect(x: 0.5, y: 0.5, width: 0.001, height: 0.001), width: 100, height: 40).width, 1)
+    }
+
     func testMacOSDetectionNeedsTheEventTap() {
         let zoom = MagicMouseZoom(defaults: makeDefaults().0)
         zoom.style = .lens
@@ -640,16 +676,17 @@ final class ZoomSharpenerTests: XCTestCase {
     private func texture(_ surface: IOSurfaceRef, _ device: MTLDevice) throws -> MTLTexture {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: IOSurfaceGetWidth(surface),
                                                                   height: IOSurfaceGetHeight(surface), mipmapped: false)
-        descriptor.usage = [.shaderRead, .shaderWrite]
+        descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
         return try XCTUnwrap(device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0))
     }
 
-    /// `part` of `source` enlarged by the zoom's sharpening into a new `width` × `height` surface.
-    private func enlarged(_ source: IOSurfaceRef, part: CGRect, width: Int, height: Int) throws -> IOSurfaceRef {
+    /// `part` of `source` enlarged by the zoom's `enlargement` into a new `width` × `height` surface.
+    private func enlarged(_ source: IOSurfaceRef, part: CGRect, width: Int, height: Int,
+                          enlargement: ZoomEnlargement = .lanczos(sharpening: 1)) throws -> IOSurfaceRef {
         let enlarger = try XCTUnwrap(SharpEnlarger.shared)
         let target = capture(width: width, height: height)
         let buffer = try XCTUnwrap(enlarger.queue.makeCommandBuffer())
-        enlarger.encode(try texture(source, enlarger.device), part: part, sharpening: 1,
+        enlarger.encode(try texture(source, enlarger.device), part: part, enlargement: enlargement,
                         into: try texture(target, enlarger.device), on: buffer)
         buffer.commit()
         buffer.waitUntilCompleted()
@@ -680,6 +717,29 @@ final class ZoomSharpenerTests: XCTestCase {
         for (x, y) in [(0, 0), (80, 80), (159, 0), (0, 159)] { XCTAssertEqual(pixel(out, x: x, y: y), color, "at \(x), \(y)") }
     }
 
+    /// MetalFX keeps the top at the top too, from the part rounded to whole pixels.
+    func testMetalFXKeepsTheTopAtTheTop() throws {
+        try XCTSkipUnless(try XCTUnwrap(SharpEnlarger.shared).runsMetalFX, "This graphics chip doesn't run MetalFX.")
+        let top = try enlarged(capture(), part: CGRect(x: 0.25, y: 0, width: 0.5, height: 0.25), width: 64, height: 32,
+                               enlargement: .metalFX)
+        XCTAssertGreaterThan(pixel(top, x: 32, y: 16)[0], 200)
+        let bottom = try enlarged(capture(), part: CGRect(x: 0.25, y: 0.75, width: 0.5, height: 0.25), width: 64, height: 32,
+                                  enlargement: .metalFX)
+        XCTAssertLessThan(pixel(bottom, x: 32, y: 16)[0], 50)
+    }
+
+    /// A flat color comes out of MetalFX as it went in, at the edges too.
+    func testMetalFXPassesFlatColorsThrough() throws {
+        try XCTSkipUnless(try XCTUnwrap(SharpEnlarger.shared).runsMetalFX, "This graphics chip doesn't run MetalFX.")
+        let color: [UInt8] = [220, 160, 30, 255]
+        let out = try enlarged(capture(top: color, bottom: color), part: CGRect(x: 0, y: 0, width: 0.4, height: 0.4),
+                               width: 160, height: 160, enlargement: .metalFX)
+        for (x, y) in [(0, 0), (80, 80), (159, 0), (0, 159)] {
+            let got = pixel(out, x: x, y: y)
+            for channel in 0..<3 { XCTAssertEqual(Int(got[channel]), Int(color[channel]), accuracy: 1, "at \(x), \(y)") }
+        }
+    }
+
     /// The layer has no color profile, so the window server shows its pixels as they are, in the
     /// display's own colors; it stays hidden until it shows a picture.
     func testTheLayerShowsDisplayColorsOnceDrawn() throws {
@@ -687,7 +747,7 @@ final class ZoomSharpenerTests: XCTestCase {
         XCTAssertNil(sharpener.layer.colorspace)
         XCTAssertTrue(sharpener.layer.isHidden)
         sharpener.show(HeldFrame(capture()), number: 1, part: CGRect(x: 0, y: 0, width: 1, height: 1),
-                       size: CGSize(width: 200, height: 100), sharpening: 1)
+                       size: CGSize(width: 200, height: 100), enlargement: .lanczos(sharpening: 1))
         XCTAssertTrue(sharpener.isShowing)
         XCTAssertFalse(sharpener.layer.isHidden)
         XCTAssertEqual(sharpener.layer.drawableSize, CGSize(width: 200, height: 100))
@@ -696,15 +756,19 @@ final class ZoomSharpenerTests: XCTestCase {
         XCTAssertTrue(sharpener.layer.isHidden)
     }
 
-    /// The same picture twice is drawn once; a new frame draws another.
+    /// The same picture twice is drawn once; a new frame, or another way of enlarging, draws another.
     func testTheSameJobIsntDrawnAgain() throws {
         let sharpener = try XCTUnwrap(ZoomSharpener())
         let frame = HeldFrame(capture())
         let part = CGRect(x: 0, y: 0, width: 1, height: 1), size = CGSize(width: 64, height: 64)
-        sharpener.show(frame, number: 1, part: part, size: size, sharpening: 0.5)
-        sharpener.show(frame, number: 1, part: part, size: size, sharpening: 0.5)
-        sharpener.show(frame, number: 2, part: part, size: size, sharpening: 0.5)
+        let sharp = ZoomEnlargement.lanczos(sharpening: 0.5)
+        sharpener.show(frame, number: 1, part: part, size: size, enlargement: sharp)
+        sharpener.show(frame, number: 1, part: part, size: size, enlargement: sharp)
+        sharpener.show(frame, number: 2, part: part, size: size, enlargement: sharp)
         XCTAssertEqual(sharpener.picturesDrawn, 2)
+        guard sharpener.canDraw(.metalFX) else { return }
+        sharpener.show(frame, number: 2, part: part, size: size, enlargement: .metalFX)
+        XCTAssertEqual(sharpener.picturesDrawn, 3)
     }
 }
 
@@ -722,8 +786,8 @@ final class ZoomUpscalingSampleTests: XCTestCase {
             XCTAssertEqual(picture.height, 128)
         }
         let bytes = pictures.map { $0.dataProvider?.data as Data? }
-        XCTAssertNotEqual(bytes[0], bytes[1])
-        XCTAssertNotEqual(bytes[1], bytes[2])
+        XCTAssertEqual(bytes.count, 4)
+        for i in bytes.indices { for j in bytes.indices where j > i { XCTAssertNotEqual(bytes[i], bytes[j], "cards \(i) and \(j)") } }
     }
 
     func testEveryChoiceSaysWhatItCosts() {
