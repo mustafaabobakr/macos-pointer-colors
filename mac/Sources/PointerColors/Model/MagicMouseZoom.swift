@@ -24,10 +24,6 @@ final class MagicMouseZoom {
     var upscaling: ZoomUpscaling {
         didSet { defaults.set(upscaling.rawValue, forKey: Key.upscaling); zooms.forEach { $0.upscaling = upscaling } }
     }
-    /// What MetalFX does while the zoom moves. Temporary, while the two are tried.
-    var metalFXMotion: MetalFXMotion {
-        didSet { defaults.set(metalFXMotion.rawValue, forKey: Key.metalFXMotion); zooms.forEach { $0.metalFXMotion = metalFXMotion } }
-    }
     /// Who decides a double tap happened: macOS, Pointer Colors' own touch reading, or both.
     var tapDetection: TapDetection {
         didSet {
@@ -110,7 +106,6 @@ final class MagicMouseZoom {
     /// Stays where it zoomed in, like macOS Smart Zoom.
     nonisolated static let defaultMotion = ZoomMotion.stays
     nonisolated static let defaultUpscaling = ZoomUpscaling.smooth
-    nonisolated static let defaultMetalFXMotion = MetalFXMotion.steps
     nonisolated static let defaultTapDetection = TapDetection.macOS
     nonisolated static let defaultLensBorder = LensBorder.white
     nonisolated static let defaultLensShape = LensShape.rectangle
@@ -173,7 +168,6 @@ final class MagicMouseZoom {
         tapDetection = detection
         votes = TapVotes(detection: detection)
         upscaling = defaults.string(forKey: Key.upscaling).flatMap(ZoomUpscaling.init) ?? Self.defaultUpscaling
-        metalFXMotion = defaults.string(forKey: Key.metalFXMotion).flatMap(MetalFXMotion.init) ?? Self.defaultMetalFXMotion
         style = defaults.string(forKey: Key.style).flatMap(ZoomStyle.init) ?? Self.defaultStyle
         motion = defaults.string(forKey: Key.motion).flatMap(ZoomMotion.init) ?? Self.defaultMotion
         amount = Self.clamped(defaults.object(forKey: Key.amount) as? Double ?? Self.defaultAmount, to: Self.amountRange)
@@ -230,7 +224,6 @@ final class MagicMouseZoom {
         zoom.lensBorderColor = { [weak self] in self?.borderColor ?? Self.whiteBorder }
         zoom.animationLength = animationLength
         zoom.upscaling = upscaling
-        zoom.metalFXMotion = metalFXMotion
         zoom.showsInScreenShare = showsInScreenShare
         zoom.isHeld = isHeldForLaser
         return zoom
@@ -402,6 +395,5 @@ final class MagicMouseZoom {
         static let smartMagnify = "magicMouseZoomSmartMagnify"
         static let tapDetection = "magicMouseZoomTapDetection"
         static let upscaling = "magicMouseZoomUpscaling"
-        static let metalFXMotion = "magicMouseZoomMetalFXMotion"
     }
 }

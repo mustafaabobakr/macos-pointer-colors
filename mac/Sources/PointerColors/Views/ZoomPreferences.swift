@@ -235,19 +235,11 @@ private struct AdvancedTapSection: View {
                                selection: $zoom.lensGrowth, label: \.title)
                     .resettable($zoom.lensGrowth, to: MagicMouseZoom.defaultLensGrowth)
             }
-            // Temporary, while the two are tried side by side.
-            Reveal(isShown: zoom.upscaling == .metalFX) {
-                SettingsChoice("MetalFX while moving (test)", symbol: "arrow.left.and.right",
-                               caption: "MetalFX starts its picture on a whole pixel, so while the zoom grows or follows the pointer, the picture moves in small steps. Sharp glides draws as Sharp while it moves and switches to MetalFX once it stands still.",
-                               selection: $zoom.metalFXMotion, label: \.title)
-                    .resettable($zoom.metalFXMotion, to: MagicMouseZoom.defaultMetalFXMotion)
-            }
         }
         .animation(.reveal, value: zoom.tapDetection)
         .animation(.reveal, value: macSmartZoomIsOn)
         .animation(.reveal, value: zoom.style)
         .animation(.reveal, value: zoom.lensView)
-        .animation(.reveal, value: zoom.upscaling)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             macSmartZoomIsOn = MacSmartZoomSetting.isOn
         }

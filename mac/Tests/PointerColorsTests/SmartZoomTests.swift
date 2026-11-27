@@ -540,30 +540,16 @@ final class ZoomHoldForLaserTests: XCTestCase {
         XCTAssertEqual(MagicMouseZoom(defaults: target).upscaling, .sharper)
     }
 
-    func testMetalFXAndItsMotionAreSavedAndBackedUp() throws {
+    func testMetalFXIsSavedAndBackedUp() throws {
         let (source, sourceName) = makeDefaults()
         let zoom = MagicMouseZoom(defaults: source)
-        XCTAssertEqual(zoom.metalFXMotion, .steps)
         zoom.upscaling = .metalFX
-        zoom.metalFXMotion = .glides
-        let reopened = MagicMouseZoom(defaults: source)
-        XCTAssertEqual(reopened.upscaling, .metalFX)
-        XCTAssertEqual(reopened.metalFXMotion, .glides)
+        XCTAssertEqual(MagicMouseZoom(defaults: source).upscaling, .metalFX)
         let data = try SettingsBackup(defaults: source, domain: sourceName).export(launchAtLogin: false)
         let (target, targetName) = makeDefaults()
         try SettingsBackup(defaults: target, domain: targetName).restore(from: data)
-        let restored = MagicMouseZoom(defaults: target)
-        XCTAssertEqual(restored.upscaling, .metalFX)
-        XCTAssertEqual(restored.metalFXMotion, .glides)
-    }
-
-    /// Each frame's enlargement: MetalFX set to glide draws as Sharp only while the part moves.
-    func testMetalFXGlidesAsSharpOnlyWhileMoving() {
-        XCTAssertEqual(ZoomUpscaling.metalFX.enlargement(moving: true, motion: .glides), .lanczos(sharpening: 0.5))
-        XCTAssertEqual(ZoomUpscaling.metalFX.enlargement(moving: false, motion: .glides), .metalFX)
-        XCTAssertEqual(ZoomUpscaling.metalFX.enlargement(moving: true, motion: .steps), .metalFX)
-        XCTAssertEqual(ZoomUpscaling.sharper.enlargement(moving: true, motion: .glides), .lanczos(sharpening: 1))
-        XCTAssertNil(ZoomUpscaling.smooth.enlargement(moving: true, motion: .glides))
+        XCTAssertEqual(MagicMouseZoom(defaults: target).upscaling, .metalFX)
+        XCTAssertEqual(ZoomUpscaling.metalFX.enlargement, .metalFX)
     }
 
     /// MetalFX's part is rounded to whole pixels, kept at least one pixel and inside the picture.

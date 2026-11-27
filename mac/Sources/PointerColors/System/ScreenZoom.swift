@@ -53,8 +53,6 @@ final class ScreenZoom {
     var upscaling = ZoomUpscaling.smooth {
         didSet { sharpener?.reset(); imageLayer.contents = latestFrame?.surface }
     }
-    /// What MetalFX does while the part shown moves: whole-pixel steps, or Sharp until it's still.
-    var metalFXMotion = MetalFXMotion.steps
     /// Seconds zooming in or out takes; 0 jumps.
     var animationLength: TimeInterval {
         get { animation.length }
@@ -86,9 +84,6 @@ final class ScreenZoom {
     private var anchor: CGPoint?
     /// The part of the display a whole-screen zoom shows now, in the same units.
     private var shownRect: CGRect?
-    /// The part last shown and when it last changed, to tell a moving zoom from one standing still.
-    private var lastPart: CGRect?
-    private var lastPartChange: CFTimeInterval = 0
 
     func toggle() {
         isZoomed ? zoomOut() : zoomIn()
@@ -127,7 +122,6 @@ final class ScreenZoom {
         shownRect = nil
         anchor = nil
         lastPointerHere = nil
-        lastPart = nil
 
         displayLink?.invalidate()
         displayLink = nil
@@ -332,8 +326,7 @@ final class ScreenZoom {
     /// draws it over the capture in this same frame; until it first does, the capture shows smoothed.
     private func showPart(_ part: CGRect) {
         imageLayer.contentsRect = ZoomGeometry.layerRect(part)
-        let enlargement = upscaling.enlargement(moving: isMoving(part), motion: metalFXMotion)
-        guard let enlargement, let frame = latestFrame, let sharpener, sharpener.canDraw(enlargement) else { return }
+        guard let enlargement = upscaling.enlargement, let frame = latestFrame, let sharpener, sharpener.canDraw(enlargement) else { return }
         let scale = panel?.backingScaleFactor ?? 1
         sharpener.layer.frame = imageLayer.bounds
         let size = CGSize(width: imageLayer.bounds.width * scale, height: imageLayer.bounds.height * scale)
@@ -341,22 +334,6 @@ final class ScreenZoom {
         // Covered by the sharp picture, so the window server needn't draw the capture too.
         if sharpener.isShowing { imageLayer.contents = nil }
     }
-
-    /// Whether the part shown changed lately. A pointer moving slowly skips some display frames, so
-    /// the part has to stay put for `stillAfter` before the zoom counts as still; otherwise a gliding
-    /// MetalFX zoom would flip between Sharp and MetalFX from frame to frame.
-    private func isMoving(_ part: CGRect) -> Bool {
-        let now = CACurrentMediaTime()
-        if part != lastPart {
-            lastPart = part
-            lastPartChange = now
-        }
-        return now - lastPartChange < Self.stillAfter
-    }
-
-    /// A sixth of a second: longer than the gap between two moves of a slowly moving pointer, short
-    /// enough that the sharper picture arrives as the hand stops. Chosen, not measured.
-    private static let stillAfter: CFTimeInterval = 0.15
 
     /// Esc zooms out, in any app, when the pointer is on this zoom's display; other displays keep
     /// theirs. Seeing keys pressed in other apps needs Accessibility.

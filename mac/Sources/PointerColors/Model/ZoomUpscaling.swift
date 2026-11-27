@@ -31,13 +31,6 @@ enum ZoomUpscaling: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The enlargement for one frame. While the part shown moves, MetalFX set to glide draws as
-    /// Sharp does, since MetalFX only starts its picture on a whole pixel and would move in steps.
-    func enlargement(moving: Bool, motion: MetalFXMotion) -> ZoomEnlargement? {
-        guard self == .metalFX, moving, motion == .glides else { return enlargement }
-        return Self.sharp.enlargement
-    }
-
     /// What this choice does well, from how it draws.
     var upsides: [String] {
         switch self {
@@ -71,22 +64,4 @@ enum ZoomEnlargement: Hashable, Sendable {
     /// Apple's MetalFX spatial scaler, from the part rounded to whole pixels of the capture, then
     /// Sharper's unsharp mask.
     case metalFX
-}
-
-/// What a MetalFX zoom does while the part it shows moves: zooming in or out, or following the
-/// pointer. A temporary setting, while the two are tried side by side.
-enum MetalFXMotion: String, CaseIterable, Identifiable {
-    /// MetalFX all the time; the picture moves in whole-pixel steps.
-    case steps
-    /// Sharp while the part moves, MetalFX once it stands still.
-    case glides
-
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .steps: String(localized: "Whole-pixel steps")
-        case .glides: String(localized: "Sharp glides")
-        }
-    }
 }
