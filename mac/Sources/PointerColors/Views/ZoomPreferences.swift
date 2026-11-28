@@ -75,6 +75,12 @@ private struct SmartZoomSection: View {
                                selection: $zoom.motion, label: \.title)
                     .resettable($zoom.motion, to: MagicMouseZoom.defaultMotion)
             }
+            Reveal(isShown: zoom.isOn && zoom.style == .wholeScreen && zoom.motion == .stays) {
+                SettingsToggle("Scroll to move the zoom", symbol: "hand.draw",
+                               caption: "A one-finger swipe on the Magic Mouse, or a two-finger scroll on a trackpad, slides the zoomed view. Once it meets the edge of the screen, the rest of the scroll goes to the app. A wheel mouse scrolls the app as usual.",
+                               isOn: $zoom.scrollMoves)
+                    .resettable($zoom.scrollMoves, to: MagicMouseZoom.defaultScrollMoves)
+            }
             Reveal(isShown: zoom.isOn && (zoom.style == .lens || zoom.motion == .follows)) {
                 SettingsToggle("Hold still for the laser", symbol: "scope",
                                caption: "Holding the laser's keys, or drawing with it, stops the zoom following the pointer until you let go and the screenshot is taken, so the drawing stays on what it marks.",

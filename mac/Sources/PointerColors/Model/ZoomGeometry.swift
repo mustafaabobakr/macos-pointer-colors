@@ -9,6 +9,14 @@ enum ZoomGeometry {
         return CGRect(x: pointer.x * (1 - size), y: pointer.y * (1 - size), width: size, height: size)
     }
 
+    /// `rect` slid by `offset` but kept on the display, and the part of `offset` the display's edges stopped.
+    static func slid(_ rect: CGRect, by offset: CGVector) -> (rect: CGRect, leftover: CGVector) {
+        let x = min(max(rect.minX + offset.dx, 0), 1 - rect.width)
+        let y = min(max(rect.minY + offset.dy, 0), 1 - rect.height)
+        let leftover = CGVector(dx: offset.dx - (x - rect.minX), dy: offset.dy - (y - rect.minY))
+        return (CGRect(x: x, y: y, width: rect.width, height: rect.height), leftover)
+    }
+
     /// `point` moved inside `frame`, `margin` points from its edges.
     static func kept(_ point: CGPoint, inside frame: CGRect, margin: CGFloat) -> CGPoint {
         let inner = frame.insetBy(dx: margin, dy: margin)

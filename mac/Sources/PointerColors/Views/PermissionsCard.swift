@@ -44,7 +44,7 @@ struct PermissionsCard: View {
             }
             PermissionGroup("Magic Mouse smart zoom") {
                 SettingsRow("Accessibility", symbol: "accessibility",
-                            caption: "Hears the double tap macOS recognizes before the app under the pointer does.") {
+                            caption: "Hears the double tap macOS recognizes before the app under the pointer does. With Scroll to move the zoom on, takes the part of a scroll that slides the zoomed view, so the app doesn't scroll it too.") {
                     PermissionStatus(isAllowed: accessibility) { MouseEventTap.shared.requestAccess() }
                 }
                 SettingsRow("Screen Recording", symbol: "plus.magnifyingglass",

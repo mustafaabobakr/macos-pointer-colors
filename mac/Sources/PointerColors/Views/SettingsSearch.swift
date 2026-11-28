@@ -109,6 +109,7 @@ enum SettingsSearch {
         item(.zoom, "zoom.magicMouse", String(localized: "Smart zoom amount, lens and animation"), "circle.dashed"),
         item(.zoom, "zoom.magicMouse", String(localized: "Show zoom when sharing your screen"), "rectangle.inset.filled.and.person.filled"),
         item(.zoom, "zoom.magicMouse", String(localized: "When the pointer moves"), "cursorarrow.motionlines"),
+        item(.zoom, "zoom.magicMouse", String(localized: "Scroll to move the zoom"), "hand.draw"),
         item(.zoom, "zoom.magicMouse", String(localized: "Lens shape"), "square.on.circle"),
         item(.zoom, "zoom.advanced", String(localized: "Lens position"), "rectangle.and.arrow.up.right.and.arrow.down.left"),
         item(.zoom, "zoom.advanced", String(localized: "What the lens shows"), "viewfinder"),

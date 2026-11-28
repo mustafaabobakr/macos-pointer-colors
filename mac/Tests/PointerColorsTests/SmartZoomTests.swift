@@ -800,3 +800,91 @@ final class HeldFrameTests: XCTestCase {
         XCTAssertFalse(IOSurfaceIsInUse(surface))
     }
 }
+
+/// Scroll to move the zoom: a Magic Mouse or trackpad scroll slides a zoom that stays put.
+@MainActor
+final class ZoomScrollTests: XCTestCase {
+    private func makeDefaults() -> (UserDefaults, String) {
+        let name = "ZoomScrollTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        return (defaults, name)
+    }
+
+    /// The view slides inside the display, and what the edges stop comes back.
+    func testSlidStaysOnTheDisplay() {
+        let rect = CGRect(x: 0.2, y: 0.4, width: 0.5, height: 0.5)
+        let free = ZoomGeometry.slid(rect, by: CGVector(dx: 0.1, dy: -0.3))
+        XCTAssertEqual(free.rect.minX, 0.3, accuracy: 1e-9)
+        XCTAssertEqual(free.rect.minY, 0.1, accuracy: 1e-9)
+        XCTAssertEqual(free.leftover.dx, 0, accuracy: 1e-9)
+        XCTAssertEqual(free.leftover.dy, 0, accuracy: 1e-9)
+        let stopped = ZoomGeometry.slid(rect, by: CGVector(dx: -0.5, dy: 0.3))
+        XCTAssertEqual(stopped.rect.minX, 0, accuracy: 1e-9)
+        XCTAssertEqual(stopped.rect.maxY, 1, accuracy: 1e-9)
+        XCTAssertEqual(stopped.leftover.dx, -0.3, accuracy: 1e-9)
+        XCTAssertEqual(stopped.leftover.dy, 0.2, accuracy: 1e-9)
+        XCTAssertEqual(stopped.rect.size, rect.size)
+    }
+
+    func testOnByDefaultSavedAndBackedUp() throws {
+        let (source, sourceName) = makeDefaults()
+        let zoom = MagicMouseZoom(defaults: source)
+        XCTAssertTrue(zoom.scrollMoves)
+        XCTAssertEqual(MagicMouseZoom.defaultScrollMoves, true)
+        zoom.scrollMoves = false
+        XCTAssertFalse(MagicMouseZoom(defaults: source).scrollMoves)
+        let data = try SettingsBackup(defaults: source, domain: sourceName).export(launchAtLogin: false)
+        let (target, targetName) = makeDefaults()
+        try SettingsBackup(defaults: target, domain: targetName).restore(from: data)
+        XCTAssertFalse(MagicMouseZoom(defaults: target).scrollMoves)
+    }
+
+    /// Taking the scroll needs the event tap, so Accessibility, only while scrolls can slide the zoom.
+    func testNeedsAccessibilityOnlyWhileScrollsSlide() {
+        let zoom = MagicMouseZoom(defaults: makeDefaults().0)
+        zoom.tapDetection = .pointerColors
+        zoom.style = .wholeScreen
+        zoom.motion = .stays
+        zoom.isOn = true
+        XCTAssertTrue(zoom.needsAccessibility)
+        zoom.motion = .follows
+        XCTAssertFalse(zoom.needsAccessibility)
+        zoom.motion = .stays
+        zoom.style = .lens
+        XCTAssertFalse(zoom.needsAccessibility)
+        zoom.style = .wholeScreen
+        zoom.scrollMoves = false
+        XCTAssertFalse(zoom.needsAccessibility)
+        zoom.isOn = false
+    }
+
+    /// A zoom that isn't zoomed in leaves the whole scroll to the app.
+    func testUnzoomedLeavesTheScrollToTheApp() {
+        let zoom = ScreenZoom()
+        XCTAssertEqual(zoom.scroll(CGVector(dx: 12, dy: -30)), CGVector(dx: 12, dy: -30))
+    }
+
+    /// The app gets only the share of each way that wasn't used, in lines, fixed-point lines and points.
+    func testScrollEventKeepsOnlyTheLeftover() throws {
+        let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: -40, wheel2: 20, wheel3: 0))
+        // Lines first: setting them works out the fixed-point lines and points again.
+        event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: -4)
+        event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: -4)
+        event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: -40)
+        event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: 20)
+        let scroll = ScrollEvent(event)
+        XCTAssertEqual(scroll.delta, CGVector(dx: 20, dy: -40))
+        scroll.keep(CGVector(dx: 0, dy: -10))
+        XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1), -10)
+        XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2), 0)
+        XCTAssertEqual(event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1), -1, accuracy: 0.01)
+        XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventDeltaAxis1), -1)
+    }
+
+    func testShareIsClampedAndWholeWhenThereIsNothing() {
+        XCTAssertEqual(ScrollEvent.share(5, of: 0), 1)
+        XCTAssertEqual(ScrollEvent.share(-3, of: 6), 0)
+        XCTAssertEqual(ScrollEvent.share(3, of: 6), 0.5)
+    }
+}

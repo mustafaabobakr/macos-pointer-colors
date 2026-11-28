@@ -84,6 +84,8 @@ final class ScreenZoom {
     private var anchor: CGPoint?
     /// The part of the display a whole-screen zoom shows now, in the same units.
     private var shownRect: CGRect?
+    /// How far scrolls have slid a zoom that stays put from where it zoomed in, in the same units.
+    private var slide = CGVector.zero
 
     func toggle() {
         isZoomed ? zoomOut() : zoomIn()
@@ -99,6 +101,7 @@ final class ScreenZoom {
         isZoomed = true
         // Held from before it zoomed in: held here instead.
         if isHeld { heldPointer = mouse }
+        slide = .zero
         anchor = CGPoint(x: (mouse.x - screen.frame.minX) / screen.frame.width,
                          y: (screen.frame.maxY - mouse.y) / screen.frame.height)
         Task { await startCapture(on: screen) }
@@ -120,6 +123,7 @@ final class ScreenZoom {
         lensGlide.reset()
         lastLensMove = nil
         shownRect = nil
+        slide = .zero
         anchor = nil
         lastPointerHere = nil
 
@@ -275,12 +279,28 @@ final class ScreenZoom {
             placeLens(in: panel, at: mouse, amount: shownAmount, grown: grown)
         } else {
             let focus = staysPut ? anchor ?? pointer : pointer
-            let shown = ZoomGeometry.wholeScreen(pointer: focus, amount: shownAmount)
+            let around = ZoomGeometry.wholeScreen(pointer: focus, amount: shownAmount)
+            let shown = staysPut ? ZoomGeometry.slid(around, by: slide).rect : around
             shownRect = shown
             imageLayer.frame = CGRect(origin: .zero, size: screenFrame.size)
             showPart(shown)
         }
         CATransaction.commit()
+    }
+
+    /// Slides a whole-screen zoom that stays put the way a scroll of `delta` moves content (points on
+    /// screen, positive to the right and down), and returns the part of `delta` the display's edges
+    /// stopped. Any other zoom leaves all of it to the app.
+    func scroll(_ delta: CGVector) -> CGVector {
+        guard isZoomed, style == .wholeScreen, staysPut, let shown = shownRect else { return delta }
+        // Points on screen per unit of the display, at the amount it's zoomed to now.
+        let perUnit = CGSize(width: screenFrame.width / shown.width, height: screenFrame.height / shown.height)
+        // Content following the finger means the view moving the other way.
+        let wanted = CGVector(dx: -delta.dx / perUnit.width, dy: -delta.dy / perUnit.height)
+        let leftover = ZoomGeometry.slid(shown, by: wanted).leftover
+        slide.dx += wanted.dx - leftover.dx
+        slide.dy += wanted.dy - leftover.dy
+        return CGVector(dx: -leftover.dx * perUnit.width, dy: -leftover.dy * perUnit.height)
     }
 
     /// The lens grows out of its starting point to where its placement puts it, its picture magnifying as it does.

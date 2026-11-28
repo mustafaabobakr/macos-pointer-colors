@@ -10,7 +10,12 @@ import Observation
 final class MagicMouseZoom {
     var isOn: Bool { didSet { defaults.set(isOn, forKey: Key.isOn); update() } }
     var style: ZoomStyle {
-        didSet { defaults.set(style.rawValue, forKey: Key.style); zooms.zoomOutAll(animated: false); zooms.forEach { $0.style = style } }
+        didSet {
+            defaults.set(style.rawValue, forKey: Key.style)
+            zooms.zoomOutAll(animated: false)
+            zooms.forEach { $0.style = style }
+            watchScrolls()
+        }
     }
     /// A whole-screen zoom stays where it zoomed in, like macOS Smart Zoom, or follows the pointer.
     var motion: ZoomMotion {
@@ -18,8 +23,12 @@ final class MagicMouseZoom {
             defaults.set(motion.rawValue, forKey: Key.motion)
             zooms.zoomOutAll(animated: false)
             zooms.forEach { $0.staysPut = motion == .stays }
+            watchScrolls()
         }
     }
+    /// With Stay where you zoomed, a Magic Mouse or trackpad scroll slides the whole-screen zoom's
+    /// view, and the rest goes to the app once the view meets the display's edge.
+    var scrollMoves: Bool { didSet { defaults.set(scrollMoves, forKey: Key.scrollMoves); watchScrolls() } }
     /// How the zoom enlarges the screen's picture.
     var upscaling: ZoomUpscaling {
         didSet { defaults.set(upscaling.rawValue, forKey: Key.upscaling); zooms.forEach { $0.upscaling = upscaling } }
@@ -32,8 +41,10 @@ final class MagicMouseZoom {
             watchSmartMagnify()
         }
     }
-    /// The event tap, for macOS's double tap, needs Accessibility.
-    var needsAccessibility: Bool { isOn && tapDetection.usesMacOS }
+    /// The event tap, for macOS's double tap or the scrolls that slide the zoom, needs Accessibility.
+    var needsAccessibility: Bool { isOn && (tapDetection.usesMacOS || slidesWithScrolls) }
+    /// Scrolls slide the zoom now: it's on, whole screen, staying put, with Scroll to move the zoom.
+    private var slidesWithScrolls: Bool { isOn && style == .wholeScreen && motion == .stays && scrollMoves }
     /// How many times larger things look.
     var amount: Double { didSet { defaults.set(amount, forKey: Key.amount); zooms.forEach { $0.amount = amount } } }
     /// The lens's width and height, in points.
@@ -105,6 +116,8 @@ final class MagicMouseZoom {
     nonisolated static let defaultStyle = ZoomStyle.wholeScreen
     /// Stays where it zoomed in, like macOS Smart Zoom.
     nonisolated static let defaultMotion = ZoomMotion.stays
+    /// Like macOS Smart Zoom, which a scroll moves.
+    nonisolated static let defaultScrollMoves = true
     nonisolated static let defaultUpscaling = ZoomUpscaling.smooth
     nonisolated static let defaultTapDetection = TapDetection.macOS
     nonisolated static let defaultLensBorder = LensBorder.white
@@ -170,6 +183,7 @@ final class MagicMouseZoom {
         upscaling = defaults.string(forKey: Key.upscaling).flatMap(ZoomUpscaling.init) ?? Self.defaultUpscaling
         style = defaults.string(forKey: Key.style).flatMap(ZoomStyle.init) ?? Self.defaultStyle
         motion = defaults.string(forKey: Key.motion).flatMap(ZoomMotion.init) ?? Self.defaultMotion
+        scrollMoves = defaults.object(forKey: Key.scrollMoves) as? Bool ?? Self.defaultScrollMoves
         amount = Self.clamped(defaults.object(forKey: Key.amount) as? Double ?? Self.defaultAmount, to: Self.amountRange)
         leavesNativeZoom = defaults.object(forKey: Key.leavesNativeZoom) as? Bool ?? Self.defaultLeavesNativeZoom
         nativeZoomApps = defaults.data(forKey: Key.nativeZoomApps)
@@ -299,6 +313,24 @@ final class MagicMouseZoom {
         } : nil)
     }
 
+    /// Hears scrolls while they may slide the zoom.
+    private func watchScrolls() {
+        let listens = slidesWithScrolls && !ScreenshotRenderer.isRendering
+        tap.set(Key.scrollSlide, types: [.scrollWheel], handler: listens ? { [weak self] _, event in
+            self?.slide(with: event)
+            return .pass
+        } : nil)
+    }
+
+    /// A Magic Mouse or trackpad scroll slides the zoom under the pointer; the app gets what's left,
+    /// none while the view moves and all of it past the display's edge. A wheel mouse's steps go on as they are.
+    private func slide(with event: CGEvent) {
+        guard event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0, let zoom = zooms.underPointer else { return }
+        let scroll = ScrollEvent(event)
+        guard scroll.delta != .zero else { return }
+        scroll.keep(zoom.scroll(scroll.delta))
+    }
+
     /// The event type macOS sends trackpad and Magic Mouse gestures as, smart magnify among them.
     nonisolated static let gestureEvent = CGEventType(rawValue: 29)!
 
@@ -312,6 +344,7 @@ final class MagicMouseZoom {
 
     private func update() {
         watchSmartMagnify()
+        watchScrolls()
         guard isOn else {
             touches.stop()
             zooms.zoomOutAll(animated: false)
@@ -395,5 +428,8 @@ final class MagicMouseZoom {
         static let smartMagnify = "magicMouseZoomSmartMagnify"
         static let tapDetection = "magicMouseZoomTapDetection"
         static let upscaling = "magicMouseZoomUpscaling"
+        static let scrollMoves = "magicMouseZoomScrollMoves"
+        /// The event tap's name for the scrolls that slide the zoom.
+        static let scrollSlide = "magicMouseZoomScrollSlide"
     }
 }
