@@ -19,6 +19,13 @@ final class DisplayZooms {
         return zoom
     }
 
+    /// Whether the display under the pointer is zoomed in, without making it a zoom.
+    var isZoomedUnderPointer: Bool {
+        let mouse = NSEvent.mouseLocation
+        guard let id = NSScreen.screens.first(where: { $0.frame.contains(mouse) })?.displayID else { return false }
+        return zooms[id]?.isZoomed == true
+    }
+
     /// Applies a setting to every display's zoom made so far; later ones get it from `make`.
     func forEach(_ body: (ScreenZoom) -> Void) {
         zooms.values.forEach(body)

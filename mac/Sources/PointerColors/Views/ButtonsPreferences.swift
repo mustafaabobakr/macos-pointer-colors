@@ -22,7 +22,7 @@ struct ButtonsPreferences: View {
             .featureSpot("side-buttons")
             SettingsCard("Magic Mouse", anchor: "buttons.swipe") {
                 SettingsToggle("Swipe sideways to go back and forward", symbol: "hand.draw",
-                               caption: "Swiping between pages presses the back and forward shortcuts of the apps listed below, which ignore the swipe.",
+                               caption: "Swiping between pages presses the back and forward shortcuts of the apps listed below, which ignore the swipe. While a scroll slides Smart zoom, Zoom › Back and forward while zoomed can stop it.",
                                isOn: $buttons.swipesNavigate.revealing())
                     .resettable($buttons.swipesNavigate, to: false)
                 Reveal(isShown: buttons.swipesNavigate) {

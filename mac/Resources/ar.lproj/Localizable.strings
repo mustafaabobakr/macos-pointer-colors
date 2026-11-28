@@ -434,7 +434,7 @@
 "How much the bigger and smaller pointer shortcuts change the size each time." = "مقدار تغيير الحجم في كل مرة باختصاري تكبير المؤشر وتصغيره.";
 "Magic Mouse" = "Magic Mouse";
 "Swipe sideways to go back and forward" = "التمرير جانبًا للرجوع والتقدّم";
-"Swiping between pages presses the back and forward shortcuts of the apps listed below, which ignore the swipe." = "التمرير بين الصفحات يضغط اختصارَي الرجوع والتقدّم في التطبيقات المدرجة أدناه، التي تتجاهل التمرير.";
+"Swiping between pages presses the back and forward shortcuts of the apps listed below, which ignore the swipe. While a scroll slides Smart zoom, Zoom › Back and forward while zoomed can stop it." = "التمرير بين الصفحات يضغط اختصارَي الرجوع والتقدّم في التطبيقات المدرجة أدناه، التي تتجاهل التمرير. وحين يحرّك التمريرُ التكبيرَ الذكي، يمكن أن يوقفه إعداد «التكبير › الرجوع والتقدّم أثناء التكبير».";
 "Swipe distance" = "مسافة التمرير";
 "Fix clicks of" = "إصلاح نقرات";
 "Left only keeps every right click, however fast." = "«الأيسر فقط» يُبقي كل نقرة يمنى مهما كانت سريعة.";
@@ -521,7 +521,12 @@
 "Follow the pointer" = "تتبّع المؤشر";
 "Stay where you zoomed keeps the zoomed view still, like macOS Smart Zoom. Each display zooms by itself, so the pointer can go to another one and zoom it too." = "«البقاء حيث كبّرت» يُبقي العرض المكبّر ثابتًا، مثل التكبير الذكي في macOS. وتُكبَّر كل شاشة وحدها، فيمكن للمؤشر الانتقال إلى شاشة أخرى وتكبيرها أيضًا.";
 "Scroll to move the zoom" = "التمرير لتحريك التكبير";
-"A one-finger swipe on the Magic Mouse, or a two-finger scroll on a trackpad, slides the zoomed view. Once it meets the edge of the screen, the rest of the scroll goes to the app. A wheel mouse scrolls the app as usual." = "يحرّك السحب بإصبع واحدة على Magic Mouse، أو التمرير بإصبعين على لوحة التتبع، العرضَ المكبّر. وحين يبلغ حافة الشاشة يذهب باقي التمرير إلى التطبيق. أما الفأرة ذات العجلة فتمرّر التطبيق كالمعتاد.";
+"A one-finger swipe on the Magic Mouse, or a two-finger scroll on a trackpad, slides the zoomed view. Once it meets the edge of the screen, the rest of the scroll goes to the app. A wheel mouse scrolls the app as usual. While zoomed, a sideways swipe doesn't go back or forward, as Back and forward while zoomed sets." = "يحرّك السحب بإصبع واحدة على Magic Mouse، أو التمرير بإصبعين على لوحة التتبع، العرضَ المكبّر. وحين يبلغ حافة الشاشة يذهب باقي التمرير إلى التطبيق. أما الفأرة ذات العجلة فتمرّر التطبيق كالمعتاد. وأثناء التكبير لا يرجع السحب الجانبي ولا يتقدّم، حسب إعداد «الرجوع والتقدّم أثناء التكبير».";
+"Back and forward while zoomed" = "الرجوع والتقدّم أثناء التكبير";
+"Block both" = "منع الاثنين";
+"Buttons' swipe" = "سحب «الأزرار»";
+"Don't block" = "عدم المنع";
+"Block both: Buttons' Swipe sideways to go back and forward waits, and the sideways part of a scroll stays in the zoom, so apps can't swipe between pages either; up and down still reach the app at the edge. Buttons' swipe: only Pointer Colors' own swipe waits." = "منع الاثنين: ينتظر «السحب جانبًا للرجوع والتقدّم» في «الأزرار»، ويبقى الجزء الجانبي من التمرير في التكبير، فلا تستطيع التطبيقات التنقّل بين الصفحات بالسحب أيضًا؛ ويظل الأعلى والأسفل يصلان إلى التطبيق عند الحافة. سحب «الأزرار»: ينتظر سحب Pointer Colors وحده.";
 "Opens each screenshot to mark up. Without Save to a folder, it's kept in the app's Screenshots folder below." = "يفتح كل لقطة لتعلّق عليها. من دون الحفظ في مجلد، تُحفظ في مجلد لقطات التطبيق أدناه.";
 "Screenshots kept by the app" = "اللقطات التي يحتفظ بها التطبيق";
 "Show in Finder" = "الإظهار في Finder";

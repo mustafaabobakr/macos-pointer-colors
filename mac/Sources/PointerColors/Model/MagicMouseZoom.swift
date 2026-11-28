@@ -29,6 +29,8 @@ final class MagicMouseZoom {
     /// With Stay where you zoomed, a Magic Mouse or trackpad scroll slides the whole-screen zoom's
     /// view, and the rest goes to the app once the view meets the display's edge.
     var scrollMoves: Bool { didSet { defaults.set(scrollMoves, forKey: Key.scrollMoves); watchScrolls() } }
+    /// Which back and forward a sideways swipe stops while scrolls slide the zoom.
+    var swipeBlock: ZoomSwipeBlock { didSet { defaults.set(swipeBlock.rawValue, forKey: Key.swipeBlock) } }
     /// How the zoom enlarges the screen's picture.
     var upscaling: ZoomUpscaling {
         didSet { defaults.set(upscaling.rawValue, forKey: Key.upscaling); zooms.forEach { $0.upscaling = upscaling } }
@@ -45,6 +47,8 @@ final class MagicMouseZoom {
     var needsAccessibility: Bool { isOn && (tapDetection.usesMacOS || slidesWithScrolls) }
     /// Scrolls slide the zoom now: it's on, whole screen, staying put, with Scroll to move the zoom.
     private var slidesWithScrolls: Bool { isOn && style == .wholeScreen && motion == .stays && scrollMoves }
+    /// Buttons' swipe to go back and forward waits: scrolls slide the zoom under the pointer, which is zoomed in.
+    var stopsSwipeNavigation: Bool { slidesWithScrolls && swipeBlock.stopsButtonsSwipe && zooms.isZoomedUnderPointer }
     /// How many times larger things look.
     var amount: Double { didSet { defaults.set(amount, forKey: Key.amount); zooms.forEach { $0.amount = amount } } }
     /// The lens's width and height, in points.
@@ -118,6 +122,7 @@ final class MagicMouseZoom {
     nonisolated static let defaultMotion = ZoomMotion.stays
     /// Like macOS Smart Zoom, which a scroll moves.
     nonisolated static let defaultScrollMoves = true
+    nonisolated static let defaultSwipeBlock = ZoomSwipeBlock.both
     nonisolated static let defaultUpscaling = ZoomUpscaling.smooth
     nonisolated static let defaultTapDetection = TapDetection.macOS
     nonisolated static let defaultLensBorder = LensBorder.white
@@ -184,6 +189,7 @@ final class MagicMouseZoom {
         style = defaults.string(forKey: Key.style).flatMap(ZoomStyle.init) ?? Self.defaultStyle
         motion = defaults.string(forKey: Key.motion).flatMap(ZoomMotion.init) ?? Self.defaultMotion
         scrollMoves = defaults.object(forKey: Key.scrollMoves) as? Bool ?? Self.defaultScrollMoves
+        swipeBlock = defaults.string(forKey: Key.swipeBlock).flatMap(ZoomSwipeBlock.init) ?? Self.defaultSwipeBlock
         amount = Self.clamped(defaults.object(forKey: Key.amount) as? Double ?? Self.defaultAmount, to: Self.amountRange)
         leavesNativeZoom = defaults.object(forKey: Key.leavesNativeZoom) as? Bool ?? Self.defaultLeavesNativeZoom
         nativeZoomApps = defaults.data(forKey: Key.nativeZoomApps)
@@ -328,7 +334,10 @@ final class MagicMouseZoom {
         guard event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0, let zoom = zooms.underPointer else { return }
         let scroll = ScrollEvent(event)
         guard scroll.delta != .zero else { return }
-        scroll.keep(zoom.scroll(scroll.delta))
+        let leftover = zoom.scroll(scroll.delta)
+        // Nothing sideways reaches the app, so it can't swipe between pages.
+        let sideways = swipeBlock.keepsSideways && zoom.isZoomed ? 0 : leftover.dx
+        scroll.keep(CGVector(dx: sideways, dy: leftover.dy))
     }
 
     /// The event type macOS sends trackpad and Magic Mouse gestures as, smart magnify among them.
@@ -429,6 +438,7 @@ final class MagicMouseZoom {
         static let tapDetection = "magicMouseZoomTapDetection"
         static let upscaling = "magicMouseZoomUpscaling"
         static let scrollMoves = "magicMouseZoomScrollMoves"
+        static let swipeBlock = "magicMouseZoomSwipeBlock"
         /// The event tap's name for the scrolls that slide the zoom.
         static let scrollSlide = "magicMouseZoomScrollSlide"
     }

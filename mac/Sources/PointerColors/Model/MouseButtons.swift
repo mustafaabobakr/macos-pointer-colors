@@ -59,6 +59,8 @@ final class MouseButtons {
     @ObservationIgnored private let tap: MouseEventTap
     @ObservationIgnored private var sideButtons = SideButtonNavigation()
     @ObservationIgnored private var swipes = SwipeNavigation()
+    /// Swipes don't go back or forward while this says so, as while a scroll slides Smart zoom.
+    @ObservationIgnored var swipesPaused: () -> Bool = { false }
     @ObservationIgnored private var debouncers: [Int64: ClickDebouncer] = [:]
 
     init(defaults: UserDefaults = .standard, tap: MouseEventTap = .shared) {
@@ -159,9 +161,13 @@ final class MouseButtons {
         tap.set(Key.sideButtons, types: [.otherMouseDown, .otherMouseUp],
                 handler: sideButtonsNavigate ? { [weak self] in self?.sideButtons.handle($0, $1) ?? .pass } : nil)
         tap.set(Key.swipes, types: [.scrollWheel],
-                handler: swipesNavigate ? { [weak self] in self?.swipes.handle($1) ?? .pass } : nil)
+                handler: swipesNavigate ? { [weak self] in self?.swipe($1) ?? .pass } : nil)
         tap.set(Key.debounce, types: doubleClickButtons.eventTypes,
                 handler: fixesDoubleClicks ? { [weak self] in self?.debounce($0, $1) ?? .pass } : nil)
+    }
+
+    private func swipe(_ event: CGEvent) -> MouseEventTap.Verdict {
+        swipesPaused() ? .pass : swipes.handle(event)
     }
 
     private func debounce(_ type: CGEventType, _ event: CGEvent) -> MouseEventTap.Verdict {

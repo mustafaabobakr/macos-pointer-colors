@@ -77,9 +77,15 @@ private struct SmartZoomSection: View {
             }
             Reveal(isShown: zoom.isOn && zoom.style == .wholeScreen && zoom.motion == .stays) {
                 SettingsToggle("Scroll to move the zoom", symbol: "hand.draw",
-                               caption: "A one-finger swipe on the Magic Mouse, or a two-finger scroll on a trackpad, slides the zoomed view. Once it meets the edge of the screen, the rest of the scroll goes to the app. A wheel mouse scrolls the app as usual.",
+                               caption: "A one-finger swipe on the Magic Mouse, or a two-finger scroll on a trackpad, slides the zoomed view. Once it meets the edge of the screen, the rest of the scroll goes to the app. A wheel mouse scrolls the app as usual. While zoomed, a sideways swipe doesn't go back or forward, as Back and forward while zoomed sets.",
                                isOn: $zoom.scrollMoves)
                     .resettable($zoom.scrollMoves, to: MagicMouseZoom.defaultScrollMoves)
+            }
+            Reveal(isShown: zoom.isOn && zoom.style == .wholeScreen && zoom.motion == .stays && zoom.scrollMoves) {
+                SettingsChoice("Back and forward while zoomed", symbol: "arrow.left.arrow.right",
+                               caption: "Block both: Buttons' Swipe sideways to go back and forward waits, and the sideways part of a scroll stays in the zoom, so apps can't swipe between pages either; up and down still reach the app at the edge. Buttons' swipe: only Pointer Colors' own swipe waits.",
+                               selection: $zoom.swipeBlock, label: \.title)
+                    .resettable($zoom.swipeBlock, to: MagicMouseZoom.defaultSwipeBlock)
             }
             Reveal(isShown: zoom.isOn && (zoom.style == .lens || zoom.motion == .follows)) {
                 SettingsToggle("Hold still for the laser", symbol: "scope",
@@ -114,6 +120,7 @@ private struct SmartZoomSection: View {
         .featureSpot("zoom")
         .animation(.reveal, value: zoom.style)
         .animation(.reveal, value: zoom.motion)
+        .animation(.reveal, value: zoom.scrollMoves)
         .animation(.reveal, value: zoom.touches.hasMagicMouse)
         .animation(.reveal, value: canRecord)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

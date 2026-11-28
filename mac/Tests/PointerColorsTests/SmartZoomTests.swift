@@ -888,3 +888,43 @@ final class ZoomScrollTests: XCTestCase {
         XCTAssertEqual(ScrollEvent.share(3, of: 6), 0.5)
     }
 }
+
+/// Back and forward while zoomed: what a sideways swipe stops while scrolls slide the zoom.
+@MainActor
+final class ZoomSwipeBlockTests: XCTestCase {
+    private func makeDefaults() -> (UserDefaults, String) {
+        let name = "ZoomSwipeBlockTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        return (defaults, name)
+    }
+
+    func testBlocksBothByDefaultSavedAndBackedUp() throws {
+        let (source, sourceName) = makeDefaults()
+        let zoom = MagicMouseZoom(defaults: source)
+        XCTAssertEqual(zoom.swipeBlock, .both)
+        XCTAssertEqual(MagicMouseZoom.defaultSwipeBlock, .both)
+        zoom.swipeBlock = .buttonsSwipe
+        XCTAssertEqual(MagicMouseZoom(defaults: source).swipeBlock, .buttonsSwipe)
+        let data = try SettingsBackup(defaults: source, domain: sourceName).export(launchAtLogin: false)
+        let (target, targetName) = makeDefaults()
+        try SettingsBackup(defaults: target, domain: targetName).restore(from: data)
+        XCTAssertEqual(MagicMouseZoom(defaults: target).swipeBlock, .buttonsSwipe)
+    }
+
+    func testEachChoiceStopsWhatItSays() {
+        XCTAssertTrue(ZoomSwipeBlock.both.stopsButtonsSwipe)
+        XCTAssertTrue(ZoomSwipeBlock.both.keepsSideways)
+        XCTAssertTrue(ZoomSwipeBlock.buttonsSwipe.stopsButtonsSwipe)
+        XCTAssertFalse(ZoomSwipeBlock.buttonsSwipe.keepsSideways)
+        XCTAssertFalse(ZoomSwipeBlock.none.stopsButtonsSwipe)
+        XCTAssertFalse(ZoomSwipeBlock.none.keepsSideways)
+        XCTAssertEqual(Set(ZoomSwipeBlock.allCases.map(\.title)).count, 3)
+    }
+
+    /// Nothing is zoomed in, so Buttons' swipe goes on as usual.
+    func testSwipesGoOnWhileNotZoomed() {
+        let zoom = MagicMouseZoom(defaults: makeDefaults().0)
+        XCTAssertFalse(zoom.stopsSwipeNavigation)
+    }
+}
