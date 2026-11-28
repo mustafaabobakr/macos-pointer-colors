@@ -27,6 +27,9 @@ final class MouseEventTap {
     @ObservationIgnored private var handlers: [String: (types: [CGEventType], handle: Handler)] = [:]
     /// Hooks that change where an event is, run before the rest, so every feature sees the same spot.
     @ObservationIgnored private var firstIDs: Set<String> = []
+    /// The event being handled as it came, before a hook that runs first moved it, as a zoom that
+    /// stays put does: where the arrow is on screen. Nil when no such hook is on, or between events.
+    @ObservationIgnored private(set) var unmoved: CGEvent?
     @ObservationIgnored private var tap: CFMachPort?
     @ObservationIgnored private var source: CFRunLoopSource?
     @ObservationIgnored private var trustTimer: Timer?
@@ -120,6 +123,8 @@ final class MouseEventTap {
         // Every handler sees the event, so each keeps its own state right, even after one drops it.
         let ordered = handlers.filter { $0.value.types.contains(type) }
             .sorted { firstIDs.contains($0.key) && !firstIDs.contains($1.key) }
+        unmoved = ordered.contains { firstIDs.contains($0.key) } ? event.copy() : nil
+        defer { unmoved = nil }
         let verdicts = ordered.map { $0.value.handle(type, event) }
         return verdicts.contains(.drop) ? nil : Unmanaged.passUnretained(event)
     }

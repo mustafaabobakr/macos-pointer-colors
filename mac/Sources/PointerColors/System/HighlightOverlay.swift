@@ -119,10 +119,16 @@ final class HighlightOverlay {
 
     private static let followID = "highlightFollow"
 
+    /// Where the arrow is on screen for `event`. A zoom that stays put sends events on to what it shows
+    /// under the arrow, so what's drawn on screen reads the event as it came.
+    private func screenPoint(of event: CGEvent) -> CGPoint {
+        NSEvent(cgEvent: tap.unmoved ?? event)?.locationInWindow ?? NSEvent.mouseLocation
+    }
+
     /// Moves what follows the pointer and sends it to the screen at once, before the tap lets the move go on.
     private func followEarly(_ type: CGEventType, _ event: CGEvent) {
         guard !displays.isEmpty else { return }
-        let point = NSEvent(cgEvent: event)?.locationInWindow ?? NSEvent.mouseLocation
+        let point = screenPoint(of: event)
         placeRing(at: point)
         placeHole(at: point)
         for display in displays {
@@ -451,7 +457,7 @@ final class HighlightOverlay {
     /// A press with the laser's keys held starts a trail, and it and everything up to its release are
     /// dropped, so the app underneath never sees the drag. Other presses pass untouched.
     private func tapEvent(_ type: CGEventType, _ event: CGEvent) -> MouseEventTap.Verdict {
-        let point = NSEvent(cgEvent: event)?.locationInWindow ?? NSEvent.mouseLocation
+        let point = screenPoint(of: event)
         switch type {
         case .leftMouseDown: return tapPress(event, at: point)
         case .leftMouseDragged where tapOwnsDrag:
