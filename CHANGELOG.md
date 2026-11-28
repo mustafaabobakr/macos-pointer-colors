@@ -3,6 +3,13 @@
 What changed in each release of the Pointer Colors Mac app. Downloads are on the
 [releases page](https://github.com/mustafaabobakr/macos-pointer-colors/releases).
 
+## 0.10.0 — 2026-11-28
+
+- **Clicks land on what Smart zoom shows.** With **Stay where you zoomed**, moving the pointer away from where you zoomed in made clicks land on what was really under the arrow, not on what the zoom showed there, sometimes hundreds of points away. Clicks, drags, hovers and scrolls now go to what the zoom shows under the arrow, while the ring, pulses, laser, trail and battery label stay at the arrow. This uses Accessibility, listed in **Preferences › General › Permissions**.
+- **Scroll to move the zoom.** With **Stay where you zoomed**, a one-finger swipe on the Magic Mouse, or a two-finger scroll on a trackpad, slides the zoomed view like Smart Zoom in a browser, and keeps gliding after you lift your finger. Once the view meets the edge of the screen, the rest of the scroll goes to the app. A wheel mouse scrolls the app as usual. It's on by default; turn it off in **Preferences › Mouse › Zoom**.
+- **Back and forward while zoomed.** While a scroll slides the zoom, a sideways swipe no longer goes back or forward. **Block both** stops the Buttons swipe and keeps the sideways part of the scroll in the zoom, so apps don't get it to swipe between pages; **Buttons' swipe** stops only Pointer Colors' own; **Don't block** leaves both.
+- **MetalFX, a fourth way to enlarge.** **Preferences › Mouse › Zoom › Advanced** adds **MetalFX**: Apple's own enlarger, then the same edge boost as Sharper. It's almost as crisp as Sharper and a little closer to the real text.
+
 ## 0.9.3 — 2026-11-25
 
 - **Smart zoom no longer zooms into itself.** Sometimes, often over a dark window, zooming in filled the screen with the zoom's own picture magnified again and again. The zoom now waits until macOS knows to leave it out of what it films before it starts.
