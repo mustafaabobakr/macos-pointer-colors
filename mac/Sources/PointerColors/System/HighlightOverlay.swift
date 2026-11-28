@@ -42,7 +42,7 @@ final class HighlightOverlay {
     private var trailNumber = 0
     /// A screenshot with the trail in it is being taken, so the trail stays until it's done. The
     /// hole under the pointer closes meanwhile, so the picture shows the trail whole.
-    private var isHoldingTrail = false { didSet { placeHole(at: NSEvent.mouseLocation) } }
+    private var isHoldingTrail = false { didSet { placeHole(at: PointerSpot.current) } }
     /// Whether something that zooms should hold still for the laser: its keys are held, or a
     /// drawing is under way or waiting for its screenshot. Called with repeats; it must not mind.
     var onHold: (Bool) -> Void = { _ in }
@@ -75,8 +75,8 @@ final class HighlightOverlay {
     /// Shows the current pair, size and settings.
     func refresh() {
         style = HighlightStyle(settings: settings, pair: pair(), pointerScale: pointerScale())
-        placeRing(at: NSEvent.mouseLocation)
-        placeHole(at: NSEvent.mouseLocation)
+        placeRing(at: PointerSpot.current)
+        placeHole(at: PointerSpot.current)
         displays.forEach { $0.laser.restyleStroke(style) }
     }
 
@@ -122,7 +122,7 @@ final class HighlightOverlay {
     /// Where the arrow is on screen for `event`. A zoom that stays put sends events on to what it shows
     /// under the arrow, so what's drawn on screen reads the event as it came.
     private func screenPoint(of event: CGEvent) -> CGPoint {
-        NSEvent(cgEvent: tap.unmoved ?? event)?.locationInWindow ?? NSEvent.mouseLocation
+        NSEvent(cgEvent: tap.unmoved ?? event)?.locationInWindow ?? PointerSpot.current
     }
 
     /// Moves what follows the pointer and sends it to the screen at once, before the tap lets the move go on.
@@ -191,8 +191,8 @@ final class HighlightOverlay {
         windowsShown = false
         displays = []
         windows = settings.isActive ? NSScreen.screens.map(makeWindow) : []
-        placeRing(at: NSEvent.mouseLocation)
-        placeHole(at: NSEvent.mouseLocation)
+        placeRing(at: PointerSpot.current)
+        placeHole(at: PointerSpot.current)
     }
 
     /// Puts the windows on screen before something is drawn in them, and notes when.
@@ -262,7 +262,7 @@ final class HighlightOverlay {
 
     private func handle(_ type: NSEvent.EventType) {
         if tapOwnsDrag, Self.leftButtonTypes.contains(type) { return }
-        let point = NSEvent.mouseLocation
+        let point = PointerSpot.current
         let keysHeld = settings.laserKeysHeld(in: NSEvent.modifierFlags)
         updateCapture(keysHeld: keysHeld)
         keysArmLaser = keysHeld && settings.laserNeedsKeys && settings.laserDraws(keysHeld: true)
@@ -449,7 +449,7 @@ final class HighlightOverlay {
             tapOwnsDrag = false
         }
         guard NSEvent.pressedMouseButtons == 0 else { return }
-        release(at: NSEvent.mouseLocation)
+        release(at: PointerSpot.current)
     }
 
     // MARK: Event tap

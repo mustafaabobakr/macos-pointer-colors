@@ -101,7 +101,7 @@ final class PointerBatteryLabel {
     /// side where that would leave its display.
     private func follow(at location: CGPoint? = nil) {
         guard let panel else { return }
-        let point = location ?? NSEvent.mouseLocation
+        let point = location ?? PointerSpot.current
         let size = panel.frame.size
         var frame = Self.frame(at: point, size: size, position: position)
         if let screen = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) })?.frame {

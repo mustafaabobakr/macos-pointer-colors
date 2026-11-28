@@ -96,7 +96,7 @@ final class PointerLocator {
 
     /// Shows the ring at the pointer now, as a double press does.
     func reveal() {
-        indicator.show(at: NSEvent.mouseLocation, pair: pair(), pointerScale: pointerScale(), look: look)
+        indicator.show(at: PointerSpot.current, pair: pair(), pointerScale: pointerScale(), look: look)
     }
 
     /// Rounds to the nearest step, inside the range.

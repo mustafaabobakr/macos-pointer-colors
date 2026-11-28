@@ -1,3 +1,4 @@
+import AppKit
 import IOSurface
 import CoreVideo
 import Metal
@@ -952,5 +953,31 @@ final class ZoomSwipeBlockTests: XCTestCase {
     func testSwipesGoOnWhileNotZoomed() {
         let zoom = MagicMouseZoom(defaults: makeDefaults().0)
         XCTAssertFalse(zoom.stopsSwipeNavigation)
+    }
+}
+
+/// Where the arrow is, for what's drawn by it, while a zoom sends events to what it shows.
+@MainActor
+final class PointerSpotTests: XCTestCase {
+    override func tearDown() {
+        PointerSpot.arrow = nil
+        super.tearDown()
+    }
+
+    func testTheArrowWinsWhileEventsAreSentOn() {
+        PointerSpot.arrow = CGPoint(x: 12, y: 34)
+        XCTAssertEqual(PointerSpot.current, CGPoint(x: 12, y: 34))
+    }
+
+    func testMacOSsSpotOtherwise() {
+        PointerSpot.arrow = nil
+        XCTAssertEqual(PointerSpot.current, NSEvent.mouseLocation)
+    }
+
+    /// Event coordinates run down from the main display's top; screen points run up from its bottom.
+    func testEventPointsTurnIntoScreenPoints() throws {
+        let top = try XCTUnwrap(NSScreen.screens.first).frame.maxY
+        XCTAssertEqual(PointerSpot.screenPoint(fromEvent: CGPoint(x: 5, y: 0)), CGPoint(x: 5, y: top))
+        XCTAssertEqual(PointerSpot.screenPoint(fromEvent: CGPoint(x: 5, y: top)), CGPoint(x: 5, y: 0))
     }
 }

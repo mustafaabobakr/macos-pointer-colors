@@ -330,6 +330,7 @@ final class MagicMouseZoom {
     /// Hears the pointer's events while a zoom may stay put, and scrolls while they may slide it.
     private func watchPointerEvents() {
         let sends = sendsToView && !ScreenshotRenderer.isRendering
+        if !sends { PointerSpot.arrow = nil }
         tap.set(Key.sendToView, types: Self.pointerEvents, runsFirst: true, handler: sends ? { [weak self] _, event in
             self?.sendToView(event)
             return .pass
@@ -344,7 +345,8 @@ final class MagicMouseZoom {
     /// macOS's arrow stays where it is while the zoom shows another part of the screen under it, so
     /// the event goes to the spot the zoom shows there: a click lands on what it shows.
     private func sendToView(_ event: CGEvent) {
-        guard let spot = zooms.shownSpot(at: event.location) else { return }
+        guard let spot = zooms.shownSpot(at: event.location) else { return PointerSpot.arrow = nil }
+        PointerSpot.arrow = PointerSpot.screenPoint(fromEvent: event.location)
         event.location = spot
     }
 
