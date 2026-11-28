@@ -303,6 +303,19 @@ final class ScreenZoom {
         return CGVector(dx: -leftover.dx * perUnit.width, dy: -leftover.dy * perUnit.height)
     }
 
+    /// The spot of the display a whole-screen zoom that stays put draws at `point`, in global event
+    /// coordinates (from the top left of the main display), so a click there can be sent to what the
+    /// zoom shows; nil when it isn't zoomed that way or `point` is on another display.
+    func shownSpot(at point: CGPoint) -> CGPoint? {
+        guard isZoomed, style == .wholeScreen, staysPut, let shown = shownRect else { return nil }
+        // The display's top edge in event coordinates, which run down from the main display's top.
+        let top = (NSScreen.screens.first?.frame.maxY ?? screenFrame.maxY) - screenFrame.maxY
+        let local = CGPoint(x: (point.x - screenFrame.minX) / screenFrame.width, y: (point.y - top) / screenFrame.height)
+        guard (0...1).contains(local.x), (0...1).contains(local.y) else { return nil }
+        let spot = ZoomGeometry.shownSpot(local, in: shown)
+        return CGPoint(x: screenFrame.minX + spot.x * screenFrame.width, y: top + spot.y * screenFrame.height)
+    }
+
     /// The lens grows out of its starting point to where its placement puts it, its picture magnifying as it does.
     private func placeLens(in panel: NSPanel, at mouse: CGPoint, amount: Double, grown: Double) {
         // On the display, from its top left, as the placement measures it.

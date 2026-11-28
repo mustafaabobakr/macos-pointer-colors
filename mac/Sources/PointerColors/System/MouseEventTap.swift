@@ -25,17 +25,21 @@ final class MouseEventTap {
     nonisolated static let syntheticMarker: Int64 = 0x5043_4F4C
 
     @ObservationIgnored private var handlers: [String: (types: [CGEventType], handle: Handler)] = [:]
+    /// Hooks that change where an event is, run before the rest, so every feature sees the same spot.
+    @ObservationIgnored private var firstIDs: Set<String> = []
     @ObservationIgnored private var tap: CFMachPort?
     @ObservationIgnored private var source: CFRunLoopSource?
     @ObservationIgnored private var trustTimer: Timer?
 
     private init() {}
 
-    /// Starts handing `types` to `handler` under `id`, or stops with nil.
-    func set(_ id: String, types: [CGEventType], handler: Handler?) {
+    /// Starts handing `types` to `handler` under `id`, or stops with nil. A hook that `runsFirst` sees
+    /// each event before the others, as one that moves the event must.
+    func set(_ id: String, types: [CGEventType], runsFirst: Bool = false, handler: Handler?) {
         // Taking away a hook that isn't there changes nothing, so the tap stays as it is.
         guard handler != nil || handlers[id] != nil else { return }
         handlers[id] = handler.map { (types, $0) }
+        if runsFirst, handler != nil { firstIDs.insert(id) } else { firstIDs.remove(id) }
         rebuild()
     }
 
@@ -114,7 +118,9 @@ final class MouseEventTap {
             return Unmanaged.passUnretained(event)
         }
         // Every handler sees the event, so each keeps its own state right, even after one drops it.
-        let verdicts = handlers.values.filter { $0.types.contains(type) }.map { $0.handle(type, event) }
+        let ordered = handlers.filter { $0.value.types.contains(type) }
+            .sorted { firstIDs.contains($0.key) && !firstIDs.contains($1.key) }
+        let verdicts = ordered.map { $0.value.handle(type, event) }
         return verdicts.contains(.drop) ? nil : Unmanaged.passUnretained(event)
     }
 }

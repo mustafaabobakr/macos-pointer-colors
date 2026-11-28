@@ -71,7 +71,7 @@ private struct SmartZoomSection: View {
             }
             Reveal(isShown: zoom.isOn && zoom.style == .wholeScreen) {
                 SettingsChoice("When the pointer moves", symbol: "cursorarrow.motionlines",
-                               caption: "Stay where you zoomed keeps the zoomed view still, like macOS Smart Zoom. Each display zooms by itself, so the pointer can go to another one and zoom it too.",
+                               caption: "Stay where you zoomed keeps the zoomed view still, like macOS Smart Zoom, and a click lands on what the zoom shows under the arrow. Each display zooms by itself, so the pointer can go to another one and zoom it too.",
                                selection: $zoom.motion, label: \.title)
                     .resettable($zoom.motion, to: MagicMouseZoom.defaultMotion)
             }

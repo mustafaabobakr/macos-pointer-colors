@@ -17,6 +17,11 @@ enum ZoomGeometry {
         return (CGRect(x: x, y: y, width: rect.width, height: rect.height), leftover)
     }
 
+    /// The spot of the display a zoom showing `shown` draws at `point`, both in units of the display.
+    static func shownSpot(_ point: CGPoint, in shown: CGRect) -> CGPoint {
+        CGPoint(x: shown.minX + point.x * shown.width, y: shown.minY + point.y * shown.height)
+    }
+
     /// `point` moved inside `frame`, `margin` points from its edges.
     static func kept(_ point: CGPoint, inside frame: CGRect, margin: CGFloat) -> CGPoint {
         let inner = frame.insetBy(dx: margin, dy: margin)

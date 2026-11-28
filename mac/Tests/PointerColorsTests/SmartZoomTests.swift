@@ -840,8 +840,9 @@ final class ZoomScrollTests: XCTestCase {
         XCTAssertFalse(MagicMouseZoom(defaults: target).scrollMoves)
     }
 
-    /// Taking the scroll needs the event tap, so Accessibility, only while scrolls can slide the zoom.
-    func testNeedsAccessibilityOnlyWhileScrollsSlide() {
+    /// Sending clicks to what the zoom shows, and taking the scroll, need the event tap, so
+    /// Accessibility, only while the whole-screen zoom stays put.
+    func testNeedsAccessibilityOnlyWhileTheZoomStaysPut() {
         let zoom = MagicMouseZoom(defaults: makeDefaults().0)
         zoom.tapDetection = .pointerColors
         zoom.style = .wholeScreen
@@ -855,8 +856,33 @@ final class ZoomScrollTests: XCTestCase {
         XCTAssertFalse(zoom.needsAccessibility)
         zoom.style = .wholeScreen
         zoom.scrollMoves = false
-        XCTAssertFalse(zoom.needsAccessibility)
+        XCTAssertTrue(zoom.needsAccessibility, "Clicks still go to what the zoom shows")
         zoom.isOn = false
+    }
+
+    /// A click at a spot of the screen goes to the spot the zoom draws there.
+    func testShownSpotIsWhatTheZoomDrawsThere() {
+        let shown = CGRect(x: 0.2, y: 0.3, width: 0.4, height: 0.4)
+        XCTAssertEqual(ZoomGeometry.shownSpot(CGPoint(x: 0, y: 0), in: shown), CGPoint(x: 0.2, y: 0.3))
+        let middle = ZoomGeometry.shownSpot(CGPoint(x: 0.5, y: 0.5), in: shown)
+        XCTAssertEqual(middle.x, 0.4, accuracy: 1e-9)
+        XCTAssertEqual(middle.y, 0.5, accuracy: 1e-9)
+        let corner = ZoomGeometry.shownSpot(CGPoint(x: 1, y: 1), in: shown)
+        XCTAssertEqual(corner.x, 0.6, accuracy: 1e-9)
+        XCTAssertEqual(corner.y, 0.7, accuracy: 1e-9)
+    }
+
+    /// Where the zoom keeps the pointer's spot under it, the spot shown is the spot itself.
+    func testShownSpotAroundThePointerIsThePointer() {
+        let pointer = CGPoint(x: 0.3, y: 0.8)
+        let spot = ZoomGeometry.shownSpot(pointer, in: ZoomGeometry.wholeScreen(pointer: pointer, amount: 2.5))
+        XCTAssertEqual(spot.x, pointer.x, accuracy: 1e-9)
+        XCTAssertEqual(spot.y, pointer.y, accuracy: 1e-9)
+    }
+
+    /// A zoom that isn't zoomed in leaves every event where it is.
+    func testUnzoomedLeavesEventsWhereTheyAre() {
+        XCTAssertNil(ScreenZoom().shownSpot(at: CGPoint(x: 100, y: 100)))
     }
 
     /// A zoom that isn't zoomed in leaves the whole scroll to the app.

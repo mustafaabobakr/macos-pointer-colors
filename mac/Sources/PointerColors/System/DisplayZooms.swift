@@ -26,6 +26,12 @@ final class DisplayZooms {
         return zooms[id]?.isZoomed == true
     }
 
+    /// What the zoom on the display at `point` (global event coordinates) shows there, if it stays
+    /// put and is zoomed in.
+    func shownSpot(at point: CGPoint) -> CGPoint? {
+        zooms.values.lazy.compactMap { $0.shownSpot(at: point) }.first
+    }
+
     /// Applies a setting to every display's zoom made so far; later ones get it from `make`.
     func forEach(_ body: (ScreenZoom) -> Void) {
         zooms.values.forEach(body)

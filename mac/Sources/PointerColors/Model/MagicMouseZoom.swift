@@ -14,7 +14,7 @@ final class MagicMouseZoom {
             defaults.set(style.rawValue, forKey: Key.style)
             zooms.zoomOutAll(animated: false)
             zooms.forEach { $0.style = style }
-            watchScrolls()
+            watchPointerEvents()
         }
     }
     /// A whole-screen zoom stays where it zoomed in, like macOS Smart Zoom, or follows the pointer.
@@ -23,12 +23,12 @@ final class MagicMouseZoom {
             defaults.set(motion.rawValue, forKey: Key.motion)
             zooms.zoomOutAll(animated: false)
             zooms.forEach { $0.staysPut = motion == .stays }
-            watchScrolls()
+            watchPointerEvents()
         }
     }
     /// With Stay where you zoomed, a Magic Mouse or trackpad scroll slides the whole-screen zoom's
     /// view, and the rest goes to the app once the view meets the display's edge.
-    var scrollMoves: Bool { didSet { defaults.set(scrollMoves, forKey: Key.scrollMoves); watchScrolls() } }
+    var scrollMoves: Bool { didSet { defaults.set(scrollMoves, forKey: Key.scrollMoves); watchPointerEvents() } }
     /// Which back and forward a sideways swipe stops while scrolls slide the zoom.
     var swipeBlock: ZoomSwipeBlock { didSet { defaults.set(swipeBlock.rawValue, forKey: Key.swipeBlock) } }
     /// How the zoom enlarges the screen's picture.
@@ -43,10 +43,13 @@ final class MagicMouseZoom {
             watchSmartMagnify()
         }
     }
-    /// The event tap, for macOS's double tap or the scrolls that slide the zoom, needs Accessibility.
-    var needsAccessibility: Bool { isOn && (tapDetection.usesMacOS || slidesWithScrolls) }
+    /// The event tap, for macOS's double tap or sending clicks to what a zoom that stays put shows,
+    /// needs Accessibility.
+    var needsAccessibility: Bool { isOn && (tapDetection.usesMacOS || sendsToView) }
+    /// Clicks go to what the zoom shows: it's on, whole screen, staying put.
+    private var sendsToView: Bool { isOn && style == .wholeScreen && motion == .stays }
     /// Scrolls slide the zoom now: it's on, whole screen, staying put, with Scroll to move the zoom.
-    private var slidesWithScrolls: Bool { isOn && style == .wholeScreen && motion == .stays && scrollMoves }
+    private var slidesWithScrolls: Bool { sendsToView && scrollMoves }
     /// Buttons' swipe to go back and forward waits: scrolls slide the zoom under the pointer, which is zoomed in.
     var stopsSwipeNavigation: Bool { slidesWithScrolls && swipeBlock.stopsButtonsSwipe && zooms.isZoomedUnderPointer }
     /// How many times larger things look.
@@ -319,13 +322,30 @@ final class MagicMouseZoom {
         } : nil)
     }
 
-    /// Hears scrolls while they may slide the zoom.
-    private func watchScrolls() {
+    /// Pointer events a zoom that stays put sends on to what it shows under the arrow.
+    private static let pointerEvents: [CGEventType] = [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged,
+                                                       .rightMouseDown, .rightMouseUp, .rightMouseDragged,
+                                                       .otherMouseDown, .otherMouseUp, .otherMouseDragged, .scrollWheel]
+
+    /// Hears the pointer's events while a zoom may stay put, and scrolls while they may slide it.
+    private func watchPointerEvents() {
+        let sends = sendsToView && !ScreenshotRenderer.isRendering
+        tap.set(Key.sendToView, types: Self.pointerEvents, runsFirst: true, handler: sends ? { [weak self] _, event in
+            self?.sendToView(event)
+            return .pass
+        } : nil)
         let listens = slidesWithScrolls && !ScreenshotRenderer.isRendering
         tap.set(Key.scrollSlide, types: [.scrollWheel], handler: listens ? { [weak self] _, event in
             self?.slide(with: event)
             return .pass
         } : nil)
+    }
+
+    /// macOS's arrow stays where it is while the zoom shows another part of the screen under it, so
+    /// the event goes to the spot the zoom shows there: a click lands on what it shows.
+    private func sendToView(_ event: CGEvent) {
+        guard let spot = zooms.shownSpot(at: event.location) else { return }
+        event.location = spot
     }
 
     /// A Magic Mouse or trackpad scroll slides the zoom under the pointer; the app gets what's left,
@@ -353,7 +373,7 @@ final class MagicMouseZoom {
 
     private func update() {
         watchSmartMagnify()
-        watchScrolls()
+        watchPointerEvents()
         guard isOn else {
             touches.stop()
             zooms.zoomOutAll(animated: false)
@@ -441,5 +461,7 @@ final class MagicMouseZoom {
         static let swipeBlock = "magicMouseZoomSwipeBlock"
         /// The event tap's name for the scrolls that slide the zoom.
         static let scrollSlide = "magicMouseZoomScrollSlide"
+        /// The event tap's name for sending the pointer's events to what the zoom shows.
+        static let sendToView = "magicMouseZoomSendToView"
     }
 }
