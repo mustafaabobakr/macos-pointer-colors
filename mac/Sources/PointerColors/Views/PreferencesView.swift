@@ -53,6 +53,8 @@ struct PreferencesView: View {
                         .padding(.top, 8 * scale)
                         .padding(.bottom, 10 * scale)
                 }
+                // Its empty space moves the window, like the title bar.
+                .background { SidebarWindowDrag() }
             // macOS 26 adds its own sidebar button over the sidebar; the toolbar has ours.
             .toolbar(removing: .sidebarToggle)
             // One fixed width that fits the widest row, so the divider can't be dragged.

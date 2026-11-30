@@ -12,3 +12,5 @@ mac/.env.local
 mac/.env.prod
 /.docs
 /mac/dev-references
+# Investigation notes per issue (logs, media, tools): local only.
+/issues
