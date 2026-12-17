@@ -122,20 +122,20 @@ final class HighlightOverlay {
     /// Where the arrow is on screen for `event`. A zoom that stays put sends events on to what it shows
     /// under the arrow, so what's drawn on screen reads the event as it came.
     private func screenPoint(of event: CGEvent) -> CGPoint {
-        NSEvent(cgEvent: tap.unmoved ?? event)?.locationInWindow ?? PointerSpot.current
+        PointerSpot.screenPoint(of: tap.unmoved ?? event)
     }
 
     /// Moves what follows the pointer and sends it to the screen at once, before the tap lets the move go on.
     private func followEarly(_ type: CGEventType, _ event: CGEvent) {
-        guard !displays.isEmpty else { return }
+        guard windowsShown, !displays.isEmpty else { return }
         let point = screenPoint(of: event)
-        placeRing(at: point)
-        placeHole(at: point)
-        for display in displays {
-            display.pulses.moveHold(to: local(point, in: display.frame))
+        var changed = placeRing(at: point)
+        changed = placeHole(at: point) || changed
+        for display in displays where display.pulses.moveHold(to: local(point, in: display.frame)) {
+            changed = true
         }
-        if type == .mouseMoved { moveDot(to: point, drawing: false) }
-        CATransaction.flush()
+        if type == .mouseMoved { changed = moveDot(to: point, drawing: false) || changed }
+        if changed { CATransaction.flush() }
     }
 
     /// Hooks into the tap while a laser drag keeps its clicks. Setting a handler rebuilds the tap, so only on a change.
@@ -200,6 +200,9 @@ final class HighlightOverlay {
         lastDrawn = ProcessInfo.processInfo.systemUptime
         guard !windowsShown else { return }
         windowsShown = true
+        let point = PointerSpot.current
+        placeRing(at: point)
+        placeHole(at: point)
         windows.forEach { $0.orderFrontRegardless() }
     }
 
@@ -276,6 +279,9 @@ final class HighlightOverlay {
             if draws { extendTrail(to: point) }
         case .leftMouseUp, .rightMouseUp, .otherMouseUp:
             release(at: point)
+        case .mouseMoved, .rightMouseDragged, .otherMouseDragged where isFollowingTap && tap.isRunning && windowsShown:
+            // `followEarly` already moved the ring, hole, hold and dot in the event tap.
+            break
         default:
             follow(point, drawing: false)
         }
@@ -308,12 +314,13 @@ final class HighlightOverlay {
 
     /// The ring, the long-press ring and the laser dot follow the pointer.
     private func follow(_ point: CGPoint, drawing: Bool) {
-        placeRing(at: point)
-        placeHole(at: point)
+        guard windowsShown else { return }
+        _ = placeRing(at: point)
+        _ = placeHole(at: point)
         for display in displays {
             display.pulses.moveHold(to: local(point, in: display.frame))
         }
-        moveDot(to: point, drawing: drawing)
+        _ = moveDot(to: point, drawing: drawing)
     }
 
     /// Within reach of a display: an effect near the edge also shows on the display next to it.
@@ -329,12 +336,15 @@ final class HighlightOverlay {
     // MARK: Ring
 
     /// The ring shows only on the displays the pointer is on or near.
-    private func placeRing(at point: CGPoint) {
+    @discardableResult
+    private func placeRing(at point: CGPoint) -> Bool {
         let reach = 22 * style.pointerScale * style.ringSize + style.ringLineWidth
+        var changed = false
         for display in displays {
             let spot = isNear(point, display.frame, reach: reach) ? local(point, in: display.frame) : nil
-            display.ring.place(at: spot, style: style)
+            if display.ring.place(at: spot, style: style) { changed = true }
         }
+        return changed
     }
 
     // MARK: Hole
@@ -342,11 +352,14 @@ final class HighlightOverlay {
     /// Keeps the pixel under the pointer clear on every display, so a screenshot app that picks the
     /// window under the pointer finds the window below instead of the overlay. Closed while a laser
     /// screenshot with its trail in it is taken.
-    private func placeHole(at point: CGPoint) {
+    @discardableResult
+    private func placeHole(at point: CGPoint) -> Bool {
+        var changed = false
         for display in displays {
             let spot = isHoldingTrail ? nil : local(point, in: display.frame)
-            display.hole.place(hole: spot, in: display.effects.bounds)
+            if display.hole.place(hole: spot, in: display.effects.bounds) { changed = true }
         }
+        return changed
     }
 
     // MARK: Pulses
@@ -375,16 +388,20 @@ final class HighlightOverlay {
 
     /// The dot shows only on the displays the pointer is on or near, and leaves the one it moved
     /// away from at once. When it isn't shown for this move, it is left to fade.
-    private func moveDot(to point: CGPoint, drawing: Bool) {
-        guard settings.laserDotShows(drawing: drawing) else { return }
+    @discardableResult
+    private func moveDot(to point: CGPoint, drawing: Bool) -> Bool {
+        guard settings.laserDotShows(drawing: drawing) else { return false }
         let reach = 16 * style.laserSize
+        var changed = false
         for display in displays {
             if isNear(point, display.frame, reach: reach) {
                 display.laser.moveDot(to: local(point, in: display.frame), style: style)
-            } else {
-                display.laser.hideDot()
+                changed = true
+            } else if display.laser.hideDot() {
+                changed = true
             }
         }
+        return changed
     }
 
     /// A trail is drawn on every display, so a drag can cross from one to the next.
@@ -443,6 +460,8 @@ final class HighlightOverlay {
 
     /// A release that never reached us, e.g. over a window that kept it, still ends the press.
     private func endLostPress() {
+        let hasHold = displays.contains { $0.pulses.hasActiveHold }
+        guard tapOwnsDrag || isDrawing || hasHold else { return }
         if tapOwnsDrag {
             // A dropped press never reaches the session's button state, so ask the hardware.
             guard !CGEventSource.buttonState(.hidSystemState, button: .left) else { return }

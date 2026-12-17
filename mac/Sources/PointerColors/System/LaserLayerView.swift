@@ -46,9 +46,12 @@ final class LaserLayerView: NSView {
         dot.add(fade, forKey: "fade")
     }
 
-    /// The pointer left this display: the dot goes at once.
-    func hideDot() {
-        dot?.removeAnimation(forKey: "fade")
+    /// The pointer left this display: the dot goes at once. Returns true if an active fade was removed.
+    @discardableResult
+    func hideDot() -> Bool {
+        guard let dot, dot.animation(forKey: "fade") != nil else { return false }
+        dot.removeAnimation(forKey: "fade")
+        return true
     }
 
     /// The dot, rebuilt when the laser's look, colors or size changed. It rests invisible; only its

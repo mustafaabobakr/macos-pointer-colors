@@ -121,8 +121,10 @@ final class PressShrink {
     /// slowed down, to watch for a release that never arrived.
     private func step(to size: Double, done: Bool) {
         let scale = max(size, SystemPointer.minimumScale)
-        shown = scale
-        pointer.showPressed(scale)
+        if done || shown.map({ abs($0 - scale) >= 0.005 }) ?? true {
+            shown = scale
+            pointer.showPressed(scale)
+        }
         guard done else { return }
         if isPressed { return watchForLostRelease() }
         restore()

@@ -65,7 +65,7 @@ final class PointerBatteryLabel {
     /// back at the pointer once no move has come for a little while.
     private func followAhead(_ event: CGEvent) {
         // As it came: a zoom that stays put sends events on to what it shows, while the label sits by the arrow.
-        guard let point = NSEvent(cgEvent: MouseEventTap.shared.unmoved ?? event)?.locationInWindow else { return follow() }
+        let point = PointerSpot.screenPoint(of: MouseEventTap.shared.unmoved ?? event)
         // The event's time is in nanoseconds since startup.
         follow(at: lead.predict(point, at: Double(event.timestamp) / 1_000_000_000))
         scheduleSettle()
@@ -104,7 +104,7 @@ final class PointerBatteryLabel {
         let point = location ?? PointerSpot.current
         let size = panel.frame.size
         var frame = Self.frame(at: point, size: size, position: position)
-        if let screen = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) })?.frame {
+        if let screen = PointerSpot.screenFrames.first(where: { NSMouseInRect(point, $0, false) }) {
             let flipsX = frame.maxX > screen.maxX || frame.minX < screen.minX
             let flipsY = frame.minY < screen.minY || frame.maxY > screen.maxY
             if flipsX || flipsY {

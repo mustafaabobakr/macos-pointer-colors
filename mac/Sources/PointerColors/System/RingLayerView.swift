@@ -11,6 +11,7 @@ final class RingLayerView: NSView {
     private let ring = CAShapeLayer()
     /// What the ring was last drawn with.
     private var look: RingLook?
+    private var lastPoint: CGPoint?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -23,20 +24,32 @@ final class RingLayerView: NSView {
     required init?(coder: NSCoder) { nil }
 
     /// Puts the ring at `point`, in this view's coordinates, or hides it when `point` is nil or the
-    /// ring is off.
-    func place(at point: CGPoint?, style: HighlightStyle) {
+    /// ring is off. Returns true when a Core Animation property actually changed.
+    @discardableResult
+    func place(at point: CGPoint?, style: HighlightStyle) -> Bool {
+        guard let point, style.showsRing else {
+            guard !ring.isHidden else { return false }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            ring.isHidden = true
+            CATransaction.commit()
+            lastPoint = nil
+            return true
+        }
+        let newLook = RingLook(style)
+        let needsStyle = newLook != look
+        guard needsStyle || ring.isHidden || lastPoint != point else { return false }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
-        guard let point, style.showsRing else { ring.isHidden = true; return }
-        restyle(style)
+        if needsStyle { apply(newLook) }
         ring.position = point
         ring.isHidden = false
+        CATransaction.commit()
+        lastPoint = point
+        return true
     }
 
-    private func restyle(_ style: HighlightStyle) {
-        let new = RingLook(style)
-        guard new != look else { return }
+    private func apply(_ new: RingLook) {
         look = new
         let side = new.side
         ring.path = CGPath(ellipseIn: CGRect(x: -side / 2, y: -side / 2, width: side, height: side), transform: nil)

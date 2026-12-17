@@ -27,6 +27,12 @@ final class HoverFocus {
 
     var isAvailable: Bool { WindowFocus.shared.isAvailable }
 
+    /// KeyPath-binding subscript for individual modifier pause toggles.
+    subscript(pauses key: HoverPauseKeys) -> Bool {
+        get { pauseKeys.contains(key) }
+        set { pauseKeys.set(key, newValue) }
+    }
+
     init(defaults: UserDefaults = .standard, tap: MouseEventTap = .shared) {
         self.defaults = defaults
         self.tap = tap
@@ -82,6 +88,8 @@ final class HoverFocusWorker: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var delay: TimeInterval = 0
     private var pauseFlags: CGEventFlags = []
+    private var isRunning = false
+    private var timerArmed = false
     // Worker-only state.
     private var entries = HoverEntries()
     private let query = WindowQuery()
@@ -89,11 +97,27 @@ final class HoverFocusWorker: @unchecked Sendable {
 
     /// A move to `point`, or with nil a click or key press, which ends the current entry.
     func observe(_ point: CGPoint?) {
-        lock.withLock {
+        let action: (shouldArm: Bool, delay: TimeInterval)? = lock.withLock {
             self.point = point
             movedAt = ProcessInfo.processInfo.systemUptime
+            guard isRunning else { return nil }
+            if point == nil {
+                timerArmed = false
+                return (false, 0)
+            }
+            guard !timerArmed else { return nil }
+            timerArmed = true
+            return (true, delay)
         }
-        if point == nil { queue.async { self.entries.consume() } }
+        guard let action else { return }
+        queue.async { [self] in
+            if action.shouldArm {
+                scheduleOneShot(after: action.delay)
+            } else {
+                timer?.schedule(deadline: .distantFuture, repeating: .never)
+                entries.consume()
+            }
+        }
     }
 
     /// The rest time and the keys that pause focusing, from Preferences.
@@ -105,22 +129,45 @@ final class HoverFocusWorker: @unchecked Sendable {
     }
 
     func setRunning(_ running: Bool) {
+        lock.withLock {
+            isRunning = running
+            timerArmed = false
+        }
         queue.async { [self] in
             timer?.cancel()
             timer = nil
             entries = HoverEntries()
             guard running else { return }
             let timer = DispatchSource.makeTimerSource(queue: queue)
-            timer.schedule(deadline: .now(), repeating: .milliseconds(40), leeway: .milliseconds(10))
             timer.setEventHandler { [weak self] in self?.poll() }
+            timer.schedule(deadline: .distantFuture, repeating: .never)
             self.timer = timer
             timer.resume()
         }
     }
 
+    private func scheduleOneShot(after interval: TimeInterval) {
+        let ms = max(Int((interval * 1000).rounded()), 10)
+        timer?.schedule(deadline: .now() + .milliseconds(ms), repeating: .never, leeway: .milliseconds(10))
+    }
+
     private func poll() {
-        guard let resting = restingPoint() else { return }
-        let (point, pauseFlags) = resting
+        let (point, movedAt, delay, pauseFlags) = lock.withLock { (self.point, self.movedAt, self.delay, self.pauseFlags) }
+        guard let point else {
+            lock.withLock { timerArmed = false }
+            return
+        }
+        let remaining = delay - (ProcessInfo.processInfo.systemUptime - movedAt)
+        if remaining > 0.005 {
+            scheduleOneShot(after: remaining)
+            return
+        }
+        guard isIdle(pauseFlags) else {
+            // A pausing modifier or mouse button is held; re-check briefly until released.
+            scheduleOneShot(after: 0.06)
+            return
+        }
+        lock.withLock { timerArmed = false }
         guard let window = WindowFocus.shared.window(at: point), window.pid != ownPID,
               entries.enter(window) else { return }
         // The entry is used up whatever happens, so focus is tried once per visit.
@@ -128,13 +175,6 @@ final class HoverFocusWorker: @unchecked Sendable {
         guard query.canFocus(window, at: point), let focus = query.currentFocus(), focus != window,
               WindowFocus.shared.window(at: point) == window, isIdle(pauseFlags) else { return }
         _ = WindowFocus.shared.focus(window, from: focus)
-    }
-
-    /// Where the pointer has rested for the delay with nothing held, and the keys that pause focusing.
-    private func restingPoint() -> (point: CGPoint, pauseFlags: CGEventFlags)? {
-        let (point, movedAt, delay, pauseFlags) = lock.withLock { (self.point, self.movedAt, self.delay, self.pauseFlags) }
-        guard let point, ProcessInfo.processInfo.systemUptime - movedAt >= delay, isIdle(pauseFlags) else { return nil }
-        return (point, pauseFlags)
     }
 
     /// No pausing modifier key or mouse button is down.

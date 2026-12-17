@@ -13,6 +13,8 @@ final class PointerHoleMask: CALayer {
     static let halfSide = 1.0
 
     private let parts = (0..<4).map { _ in CALayer() }
+    private var lastBounds: CGRect?
+    private var lastHole: CGRect = .null
 
     override init() {
         super.init()
@@ -27,18 +29,35 @@ final class PointerHoleMask: CALayer {
     required init?(coder: NSCoder) { nil }
 
     /// Covers `bounds`, with the hole at `point` (in the same coordinates). With `point` nil or
-    /// off `bounds`, as when the pointer is on another display, there's no hole.
-    func place(hole point: CGPoint?, in bounds: CGRect) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
-        frame = bounds
+    /// off `bounds`, as when the pointer is on another display, there's no hole. Returns true when
+    /// any layer frame actually changed.
+    @discardableResult
+    func place(hole point: CGPoint?, in bounds: CGRect) -> Bool {
         let local = CGRect(origin: .zero, size: bounds.size)
-        let hole = point.map {
+        let rawHole = point.map {
             CGRect(x: $0.x - bounds.minX - Self.halfSide, y: $0.y - bounds.minY - Self.halfSide,
                    width: Self.halfSide * 2, height: Self.halfSide * 2)
         } ?? .null
-        zip(parts, Self.pieces(of: local, around: hole)).forEach { $0.frame = $1 }
+        let effectiveHole = !rawHole.isNull && local.intersects(rawHole) ? rawHole : .null
+        guard lastBounds != bounds || lastHole != effectiveHole else { return false }
+        lastBounds = bounds
+        lastHole = effectiveHole
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        frame = bounds
+        if effectiveHole.isNull {
+            parts[0].frame = local
+            parts[1].frame = .zero
+            parts[2].frame = .zero
+            parts[3].frame = .zero
+        } else {
+            parts[0].frame = CGRect(x: local.minX, y: local.minY, width: local.width, height: max(effectiveHole.minY - local.minY, 0))
+            parts[1].frame = CGRect(x: local.minX, y: effectiveHole.maxY, width: local.width, height: max(local.maxY - effectiveHole.maxY, 0))
+            parts[2].frame = CGRect(x: local.minX, y: effectiveHole.minY, width: max(effectiveHole.minX - local.minX, 0), height: effectiveHole.height)
+            parts[3].frame = CGRect(x: effectiveHole.maxX, y: effectiveHole.minY, width: max(local.maxX - effectiveHole.maxX, 0), height: effectiveHole.height)
+        }
+        CATransaction.commit()
+        return true
     }
 
     /// Below, above, left of and right of `hole`, together covering `bounds` but the hole.

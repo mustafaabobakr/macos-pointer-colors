@@ -21,8 +21,11 @@ final class ZoomSharpener {
     /// How many pictures it has drawn.
     private(set) var picturesDrawn = 0
     private let enlarger: SharpEnlarger
-    /// The newest frame's surface, ready for the graphics chip, and which frame it is.
-    private var source: (number: Int, texture: MTLTexture)?
+    /// Cached Metal textures keyed by IOSurfaceID so SCStream's rotating surface pool doesn't
+    /// recreate IOGPU resources every frame.
+    private var textureCache: [IOSurfaceID: MTLTexture] = [:]
+    private var textureOrder: [IOSurfaceID] = []
+    private static let maxCachedTextures = 16
     /// What the last picture was, to skip drawing the same one again.
     private var lastJob: Job?
 
@@ -52,25 +55,37 @@ final class ZoomSharpener {
     }
 
     /// Shows `part` (units of the capture, from its top left) of `frame` drawn at `size` pixels by
-    /// `enlargement`, with the current Core Animation transaction. `number` counts the capture's
-    /// frames, so a new one is drawn.
-    func show(_ frame: HeldFrame, number: Int, part: CGRect, size: CGSize, enlargement: ZoomEnlargement) {
+    /// `enlargement`. Set `syncWithTransaction` true while the lens moves or resizes so the image
+    /// lands on the same frame as its layer geometry; false lets the GPU present asynchronously
+    /// without blocking the main thread on `waitUntilScheduled()`.
+    func show(_ frame: HeldFrame, number: Int, part: CGRect, size: CGSize, enlargement: ZoomEnlargement,
+              syncWithTransaction: Bool = true) {
         let size = CGSize(width: max(size.width.rounded(), 1), height: max(size.height.rounded(), 1))
         let job = Job(frame: number, part: part, size: size, enlargement: enlargement)
         guard job != lastJob else { return }
-        if layer.drawableSize != size { layer.drawableSize = size }
-        guard let texture = texture(of: frame, number: number), let drawable = layer.nextDrawable(),
-              let buffer = enlarger.queue.makeCommandBuffer() else { return }
-        lastJob = job
-        enlarger.encode(texture, part: part, enlargement: enlargement, into: drawable.texture, on: buffer)
-        // The frame stays held while it's read, so the capture can't paint over it meanwhile.
-        buffer.addCompletedHandler { _ in withExtendedLifetime(frame) {} }
-        buffer.commit()
-        buffer.waitUntilScheduled()
-        drawable.present()
-        layer.isHidden = false
-        isShowing = true
-        picturesDrawn += 1
+        autoreleasepool {
+            if layer.presentsWithTransaction != syncWithTransaction {
+                layer.presentsWithTransaction = syncWithTransaction
+            }
+            if layer.drawableSize != size { layer.drawableSize = size }
+            guard let texture = texture(of: frame), let drawable = layer.nextDrawable(),
+                  let buffer = enlarger.queue.makeCommandBuffer() else { return }
+            lastJob = job
+            enlarger.encode(texture, part: part, enlargement: enlargement, into: drawable.texture, on: buffer)
+            // The frame stays held while it's read, so the capture can't paint over it meanwhile.
+            buffer.addCompletedHandler { _ in withExtendedLifetime(frame) {} }
+            if syncWithTransaction {
+                buffer.commit()
+                buffer.waitUntilScheduled()
+                drawable.present()
+            } else {
+                buffer.present(drawable)
+                buffer.commit()
+            }
+            layer.isHidden = false
+            isShowing = true
+            picturesDrawn += 1
+        }
     }
 
     /// Hides the layer until the next picture, and forgets the frames it drew from.
@@ -81,17 +96,30 @@ final class ZoomSharpener {
         CATransaction.commit()
         isShowing = false
         lastJob = nil
-        source = nil
+        textureCache.removeAll()
+        textureOrder.removeAll()
     }
 
-    private func texture(of frame: HeldFrame, number: Int) -> MTLTexture? {
-        if let source, source.number == number { return source.texture }
+    private func texture(of frame: HeldFrame) -> MTLTexture? {
         let surface = frame.surface
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: IOSurfaceGetWidth(surface),
-                                                                  height: IOSurfaceGetHeight(surface), mipmapped: false)
+        let width = IOSurfaceGetWidth(surface)
+        let height = IOSurfaceGetHeight(surface)
+        let surfaceID = IOSurfaceGetID(surface)
+        if let cached = textureCache[surfaceID], cached.width == width, cached.height == height {
+            return cached
+        }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width,
+                                                                  height: height, mipmapped: false)
         descriptor.usage = .shaderRead
         guard let texture = enlarger.device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0) else { return nil }
-        source = (number, texture)
+        if textureCache[surfaceID] == nil {
+            if textureOrder.count >= Self.maxCachedTextures, let oldest = textureOrder.first {
+                textureOrder.removeFirst()
+                textureCache.removeValue(forKey: oldest)
+            }
+            textureOrder.append(surfaceID)
+        }
+        textureCache[surfaceID] = texture
         return texture
     }
 }

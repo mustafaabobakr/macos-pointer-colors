@@ -86,6 +86,14 @@ final class ScreenZoom {
     private var shownRect: CGRect?
     /// How far scrolls have slid a zoom that stays put from where it zoomed in, in the same units.
     private var slide = CGVector.zero
+    /// Snapshot of the last rendered static whole-screen state so idle display-link ticks skip CA transactions.
+    private var lastWholeScreenState: WholeScreenState?
+
+    private struct WholeScreenState: Equatable {
+        let shown: CGRect
+        let frameCount: Int
+        let upscaling: ZoomUpscaling
+    }
 
     func toggle() {
         isZoomed ? zoomOut() : zoomIn()
@@ -123,6 +131,7 @@ final class ScreenZoom {
         lensGlide.reset()
         lastLensMove = nil
         shownRect = nil
+        lastWholeScreenState = nil
         slide = .zero
         anchor = nil
         lastPointerHere = nil
@@ -273,19 +282,27 @@ final class ScreenZoom {
                               y: (screenFrame.maxY - mouse.y) / screenFrame.height)
         let grown = animation.eased
         let shownAmount = 1 + (amount - 1) * grown
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         if style == .lens {
+            lastWholeScreenState = nil
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
             placeLens(in: panel, at: mouse, amount: shownAmount, grown: grown)
+            CATransaction.commit()
         } else {
             let focus = staysPut ? anchor ?? pointer : pointer
             let around = ZoomGeometry.wholeScreen(pointer: focus, amount: shownAmount)
             let shown = staysPut ? ZoomGeometry.slid(around, by: slide).rect : around
             shownRect = shown
-            imageLayer.frame = CGRect(origin: .zero, size: screenFrame.size)
-            showPart(shown)
+            let state = WholeScreenState(shown: shown, frameCount: frameCount, upscaling: upscaling)
+            guard state != lastWholeScreenState else { return }
+            lastWholeScreenState = state
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let targetFrame = CGRect(origin: .zero, size: screenFrame.size)
+            if imageLayer.frame != targetFrame { imageLayer.frame = targetFrame }
+            showPart(shown, syncWithTransaction: !animation.isFinished)
+            CATransaction.commit()
         }
-        CATransaction.commit()
     }
 
     /// Slides a whole-screen zoom that stays put the way a scroll of `delta` moves content (points on
@@ -357,15 +374,16 @@ final class ScreenZoom {
 
     /// Shows `part` of the display (units from its top left) across the image layer. A sharp choice
     /// draws it over the capture in this same frame; until it first does, the capture shows smoothed.
-    private func showPart(_ part: CGRect) {
+    private func showPart(_ part: CGRect, syncWithTransaction: Bool = true) {
         imageLayer.contentsRect = ZoomGeometry.layerRect(part)
         guard let enlargement = upscaling.enlargement, let frame = latestFrame, let sharpener, sharpener.canDraw(enlargement) else { return }
         let scale = panel?.backingScaleFactor ?? 1
-        sharpener.layer.frame = imageLayer.bounds
+        if sharpener.layer.frame != imageLayer.bounds { sharpener.layer.frame = imageLayer.bounds }
         let size = CGSize(width: imageLayer.bounds.width * scale, height: imageLayer.bounds.height * scale)
-        sharpener.show(frame, number: frameCount, part: part, size: size, enlargement: enlargement)
+        sharpener.show(frame, number: frameCount, part: part, size: size, enlargement: enlargement,
+                       syncWithTransaction: syncWithTransaction)
         // Covered by the sharp picture, so the window server needn't draw the capture too.
-        if sharpener.isShowing { imageLayer.contents = nil }
+        if sharpener.isShowing, imageLayer.contents != nil { imageLayer.contents = nil }
     }
 
     /// Esc zooms out, in any app, when the pointer is on this zoom's display; other displays keep

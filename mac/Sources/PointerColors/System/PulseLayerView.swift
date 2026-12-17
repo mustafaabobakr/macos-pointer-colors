@@ -13,6 +13,10 @@ final class PulseLayerView: NSView {
     /// waiting to appear.
     private var holdLayers: [CAShapeLayer] = []
     private var pendingHold: DispatchWorkItem?
+    private var lastHoldPoint: CGPoint?
+
+    /// A long-press ring is currently shown or waiting to appear.
+    var hasActiveHold: Bool { !holdLayers.isEmpty || pendingHold != nil }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -46,13 +50,16 @@ final class PulseLayerView: NSView {
         DispatchQueue.main.asyncAfter(deadline: .now() + style.holdDelay, execute: work)
     }
 
-    /// Keeps the ring under the pointer while the button is held.
-    func moveHold(to point: CGPoint) {
-        guard !holdLayers.isEmpty else { return }
+    /// Keeps the ring under the pointer while the button is held. Returns true when a layer moved.
+    @discardableResult
+    func moveHold(to point: CGPoint) -> Bool {
+        guard !holdLayers.isEmpty, lastHoldPoint != point else { return false }
+        lastHoldPoint = point
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         holdLayers.forEach { $0.position = point }
         CATransaction.commit()
+        return true
     }
 
     /// The button came up. A ring that was showing fades; a press too short for one shows nothing.
@@ -64,6 +71,7 @@ final class PulseLayerView: NSView {
         let rings = holdLayers
         guard !rings.isEmpty else { return false }
         holdLayers = []
+        lastHoldPoint = nil
         for ring in rings {
             guard fadeOut else { ring.removeFromSuperlayer(); continue }
             animate(ring, key: "opacity", from: ring.presentation()?.opacity ?? 1, to: 0, duration: Hold.release) {
@@ -105,6 +113,7 @@ final class PulseLayerView: NSView {
         rings.forEach { $0.path = circle(side) }
         rings.last?.fillColor = style.pulseColor.cgColor(alpha: style.holdFill)
         holdLayers = rings
+        lastHoldPoint = point
         let grow = CABasicAnimation(keyPath: "transform.scale")
         grow.fromValue = 0.6
         grow.toValue = 1

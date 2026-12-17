@@ -24,9 +24,16 @@ final class MouseEventTap {
     /// Marks events this app posts, so its own features don't handle them again.
     nonisolated static let syntheticMarker: Int64 = 0x5043_4F4C
 
+    private struct EventSlot {
+        let handlers: [Handler]
+        let copiesEvent: Bool
+    }
+
     @ObservationIgnored private var handlers: [String: (types: [CGEventType], handle: Handler)] = [:]
     /// Hooks that change where an event is, run before the rest, so every feature sees the same spot.
     @ObservationIgnored private var firstIDs: Set<String> = []
+    /// Pre-sorted dispatch table per event type, built in `rebuild()` so `handle(_:_:)` allocates nothing.
+    @ObservationIgnored private var dispatchTable: [CGEventType: EventSlot] = [:]
     /// The event being handled as it came, before a hook that runs first moved it, as a zoom that
     /// stays put does: where the arrow is on screen. Nil when no such hook is on, or between events.
     @ObservationIgnored private(set) var unmoved: CGEvent?
@@ -62,7 +69,8 @@ final class MouseEventTap {
         isTrusted = AXIsProcessTrusted()
         guard isTrusted else { return waitForTrust() }
         stopWaitingForTrust()
-        let mask = handlers.values.flatMap(\.types).reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+        rebuildDispatchTable()
+        let mask = dispatchTable.keys.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         let context = Unmanaged.passUnretained(self).toOpaque()
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                           eventsOfInterest: mask, callback: Self.callback, userInfo: context) else {
@@ -73,6 +81,20 @@ final class MouseEventTap {
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         self.tap = tap
         self.source = source
+    }
+
+    private func rebuildDispatchTable() {
+        var byType: [CGEventType: [(isFirst: Bool, handle: Handler)]] = [:]
+        for (id, entry) in handlers {
+            let isFirst = firstIDs.contains(id)
+            for type in entry.types {
+                byType[type, default: []].append((isFirst, entry.handle))
+            }
+        }
+        dispatchTable = byType.mapValues { list in
+            let ordered = list.sorted { $0.isFirst && !$1.isFirst }
+            return EventSlot(handlers: ordered.map(\.handle), copiesEvent: ordered.first?.isFirst == true)
+        }
     }
 
     /// Ends the tap for good. Only switching it off would leave it registered with macOS for as
@@ -86,6 +108,7 @@ final class MouseEventTap {
         tap = nil
         source = nil
         isRunning = false
+        dispatchTable = [:]
     }
 
     private func waitForTrust() {
@@ -120,12 +143,14 @@ final class MouseEventTap {
         guard event.getIntegerValueField(.eventSourceUserData) != Self.syntheticMarker else {
             return Unmanaged.passUnretained(event)
         }
-        // Every handler sees the event, so each keeps its own state right, even after one drops it.
-        let ordered = handlers.filter { $0.value.types.contains(type) }
-            .sorted { firstIDs.contains($0.key) && !firstIDs.contains($1.key) }
-        unmoved = ordered.contains { firstIDs.contains($0.key) } ? event.copy() : nil
+        guard let slot = dispatchTable[type] else { return Unmanaged.passUnretained(event) }
+        unmoved = slot.copiesEvent ? event.copy() : nil
         defer { unmoved = nil }
-        let verdicts = ordered.map { $0.value.handle(type, event) }
-        return verdicts.contains(.drop) ? nil : Unmanaged.passUnretained(event)
+        // Every handler sees the event, so each keeps its own state right, even after one drops it.
+        var shouldDrop = false
+        for handler in slot.handlers {
+            if handler(type, event) == .drop { shouldDrop = true }
+        }
+        return shouldDrop ? nil : Unmanaged.passUnretained(event)
     }
 }

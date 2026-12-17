@@ -2,7 +2,7 @@ import AppKit
 import Observation
 
 /// A connected display, identified by a UUID that survives reboots and replugging.
-struct DisplayInfo: Identifiable, Equatable {
+struct DisplayInfo: Identifiable, Equatable, Hashable {
     let id: String
     let name: String
     /// The MacBook's own screen.
@@ -104,7 +104,7 @@ final class Automation {
     @ObservationIgnored private var hoveredWindow: Int?
     /// When the window under the pointer was last asked for, to space the lookups out.
     @ObservationIgnored private var lastHoverCheck: TimeInterval = 0
-    @ObservationIgnored private var hoverFollowUp: DispatchWorkItem?
+    @ObservationIgnored private var hoverFollowUpTimer: DispatchSourceTimer?
     private(set) var displaySizes: [String: Double]
     /// Pair id per display UUID. A missing entry means "same as all displays".
     private(set) var displayPairs: [String: String]
@@ -284,6 +284,8 @@ final class Automation {
     private func stopPointerTracking() {
         displayTimer?.invalidate()
         displayTimer = nil
+        hoverFollowUpTimer?.cancel()
+        hoverFollowUpTimer = nil
         pointerMonitors.forEach(NSEvent.removeMonitor)
         pointerMonitors = []
         lastDisplayID = nil
@@ -331,15 +333,21 @@ final class Automation {
     }
 
     private func scheduleHoverFollowUp() {
-        hoverFollowUp?.cancel()
-        let work = DispatchWorkItem { [weak self] in
+        let timer = hoverFollowUpTimer ?? makeHoverFollowUpTimer()
+        timer.schedule(deadline: .now() + .milliseconds(80), repeating: .never, leeway: .milliseconds(10))
+    }
+
+    private func makeHoverFollowUpTimer() -> DispatchSourceTimer {
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.setEventHandler { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.followsPointerApp, self.updateHoveredApp() else { return }
                 self.applyColors(for: self.lastDisplayID)
             }
         }
-        hoverFollowUp = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: work)
+        timer.resume()
+        hoverFollowUpTimer = timer
+        return timer
     }
 
     /// Notes the app whose window is under the pointer. True when it changed.
@@ -415,5 +423,21 @@ final class Automation {
                 self?.lastScreenFrame = nil
             }
         }
+    }
+
+    /// KeyPath-binding subscripts so SwiftUI rows avoid per-body closure `Binding(get:set:)`.
+    subscript(sizeFor display: DisplayInfo) -> Double {
+        get { size(for: display) }
+        set { setSize(newValue, for: display) }
+    }
+
+    subscript(pairIDFor display: DisplayInfo) -> String? {
+        get { pairID(for: display) }
+        set { setPair(newValue, for: display) }
+    }
+
+    subscript(pairIDForApp bundleID: String) -> String? {
+        get { pairID(forApp: bundleID) }
+        set { if let newValue { setPair(newValue, forApp: bundleID) } }
     }
 }
