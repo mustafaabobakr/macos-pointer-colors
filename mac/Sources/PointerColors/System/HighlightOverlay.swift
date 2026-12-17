@@ -64,12 +64,11 @@ final class HighlightOverlay {
         self.pair = pair
         self.pointerScale = pointerScale
         tap = .shared
-        observeSettings()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuildWindows() }
         }
-        DispatchQueue.main.async { [weak self] in self?.update() }
+        DispatchQueue.main.async { [weak self] in self?.observeAndUpdate() }
     }
 
     /// Shows the current pair, size and settings.
@@ -82,16 +81,14 @@ final class HighlightOverlay {
 
     // MARK: On and off
 
-    /// Re-runs `update` whenever a setting changes.
-    private func observeSettings() {
+    /// Runs `update` inside `withObservationTracking` so `HighlightStyle` is built once per change
+    /// instead of once to register tracking and a second time inside `refresh()`.
+    private func observeAndUpdate() {
         withObservationTracking {
-            _ = HighlightStyle(settings: settings, pair: .featured, pointerScale: 1)
-            _ = settings.isActive
-            _ = blocksClicks
+            update()
         } onChange: { [weak self] in
             DispatchQueue.main.async {
-                self?.update()
-                self?.observeSettings()
+                self?.observeAndUpdate()
             }
         }
     }
@@ -158,6 +155,7 @@ final class HighlightOverlay {
     private func start() {
         if windows.isEmpty { rebuildWindows() }
         if settings.showsRing { showWindows() }
+        syncIdleTimer()
         guard monitors.isEmpty else { return }
         let global = NSEvent.addGlobalMonitorForEvents(matching: Self.events) { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event.type) }
@@ -167,11 +165,26 @@ final class HighlightOverlay {
             return event
         }
         monitors = [global, local].compactMap { $0 }
-        lostReleaseTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.endLostPress()
-                self?.hideWindowsWhenIdle()
+    }
+
+    private var needsIdleTimer: Bool {
+        if tapOwnsDrag || isDrawing || displays.contains(where: { $0.pulses.hasActiveHold }) { return true }
+        return windowsShown && !settings.showsRing
+    }
+
+    private func syncIdleTimer() {
+        if needsIdleTimer {
+            guard lostReleaseTimer == nil else { return }
+            lostReleaseTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.endLostPress()
+                    self?.hideWindowsWhenIdle()
+                    self?.syncIdleTimer()
+                }
             }
+        } else {
+            lostReleaseTimer?.invalidate()
+            lostReleaseTimer = nil
         }
     }
 
@@ -204,6 +217,7 @@ final class HighlightOverlay {
         placeRing(at: point)
         placeHole(at: point)
         windows.forEach { $0.orderFrontRegardless() }
+        syncIdleTimer()
     }
 
     /// Takes the windows off screen once nothing is drawn and the last drawing has faded.
@@ -213,6 +227,7 @@ final class HighlightOverlay {
         guard ProcessInfo.processInfo.systemUptime - lastDrawn > fadeTime else { return }
         windowsShown = false
         windows.forEach { $0.orderOut(nil) }
+        syncIdleTimer()
     }
 
     /// Seconds the longest effect takes to fade after it was last drawn, with a little to spare.
@@ -279,9 +294,10 @@ final class HighlightOverlay {
             if draws { extendTrail(to: point) }
         case .leftMouseUp, .rightMouseUp, .otherMouseUp:
             release(at: point)
-        case .mouseMoved, .rightMouseDragged, .otherMouseDragged where isFollowingTap && tap.isRunning && windowsShown:
-            // `followEarly` already moved the ring, hole, hold and dot in the event tap.
-            break
+        case .mouseMoved, .rightMouseDragged, .otherMouseDragged:
+            // When the event tap is active, `followEarly` already moved the ring, hole, hold and dot.
+            guard !(isFollowingTap && tap.isRunning && windowsShown) else { break }
+            follow(point, drawing: false)
         default:
             follow(point, drawing: false)
         }
@@ -293,6 +309,7 @@ final class HighlightOverlay {
     private func press(at point: CGPoint, isLeft: Bool, keysHeld: Bool) {
         pressPulse(at: point, isLeft: isLeft)
         if isLeft, settings.laserDraws(keysHeld: keysHeld) { startTrail(at: point) }
+        syncIdleTimer()
     }
 
     /// The button came up: the trail fades and, after a long press, a pulse goes out.
@@ -306,6 +323,7 @@ final class HighlightOverlay {
     private func finishTrails() {
         displays.forEach { $0.laser.finishStroke(style: style) }
         isDrawing = false
+        syncIdleTimer()
     }
 
     private func reportHold() {
