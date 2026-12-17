@@ -42,7 +42,7 @@ enum ZoomUpscalingSample {
               let source = SurfaceBitmap(width: text.width, height: text.height, device: enlarger.device),
               let target = SurfaceBitmap(width: Int(size.width), height: Int(size.height), device: enlarger.device) else { return nil }
         source.draw(text)
-        enlarger.encode(source.texture, part: part, enlargement: enlargement, into: target.texture, on: buffer)
+        enlarger.encode(source.texture, part: part, enlargement: enlargement, into: target.texture, on: buffer, cache: false)
         buffer.commit()
         buffer.waitUntilCompleted()
         return target.image()

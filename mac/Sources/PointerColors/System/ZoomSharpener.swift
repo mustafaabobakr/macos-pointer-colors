@@ -25,7 +25,7 @@ final class ZoomSharpener {
     /// recreate IOGPU resources every frame.
     private var textureCache: [IOSurfaceID: MTLTexture] = [:]
     private var textureOrder: [IOSurfaceID] = []
-    private static let maxCachedTextures = 16
+    private static let maxCachedTextures = 4
     /// What the last picture was, to skip drawing the same one again.
     private var lastJob: Job?
 
@@ -45,6 +45,8 @@ final class ZoomSharpener {
         // The sharpening writes straight into the layer's pictures.
         layer.framebufferOnly = false
         layer.isOpaque = true
+        // Triple-buffered while zoomed for stutter-free 120 Hz ProMotion animation; reset()/finish() frees all drawables.
+        layer.maximumDrawableCount = 3
         layer.presentsWithTransaction = true
         layer.isHidden = true
     }
@@ -55,18 +57,13 @@ final class ZoomSharpener {
     }
 
     /// Shows `part` (units of the capture, from its top left) of `frame` drawn at `size` pixels by
-    /// `enlargement`. Set `syncWithTransaction` true while the lens moves or resizes so the image
-    /// lands on the same frame as its layer geometry; false lets the GPU present asynchronously
-    /// without blocking the main thread on `waitUntilScheduled()`.
-    func show(_ frame: HeldFrame, number: Int, part: CGRect, size: CGSize, enlargement: ZoomEnlargement,
-              syncWithTransaction: Bool = true) {
+    /// `enlargement`. Always presents with the active CoreAnimation transaction so unhiding the
+    /// Metal layer and clearing `imageLayer.contents` commit atomically with zero transparent flash.
+    func show(_ frame: HeldFrame, number: Int, part: CGRect, size: CGSize, enlargement: ZoomEnlargement) {
         let size = CGSize(width: max(size.width.rounded(), 1), height: max(size.height.rounded(), 1))
         let job = Job(frame: number, part: part, size: size, enlargement: enlargement)
         guard job != lastJob else { return }
         autoreleasepool {
-            if layer.presentsWithTransaction != syncWithTransaction {
-                layer.presentsWithTransaction = syncWithTransaction
-            }
             if layer.drawableSize != size { layer.drawableSize = size }
             guard let texture = texture(of: frame), let drawable = layer.nextDrawable(),
                   let buffer = enlarger.queue.makeCommandBuffer() else { return }
@@ -74,25 +71,30 @@ final class ZoomSharpener {
             enlarger.encode(texture, part: part, enlargement: enlargement, into: drawable.texture, on: buffer)
             // The frame stays held while it's read, so the capture can't paint over it meanwhile.
             buffer.addCompletedHandler { _ in withExtendedLifetime(frame) {} }
-            if syncWithTransaction {
-                buffer.commit()
-                buffer.waitUntilScheduled()
-                drawable.present()
-            } else {
-                buffer.present(drawable)
-                buffer.commit()
-            }
+            buffer.commit()
+            buffer.waitUntilScheduled()
+            drawable.present()
             layer.isHidden = false
             isShowing = true
             picturesDrawn += 1
         }
     }
 
-    /// Hides the layer until the next picture, and forgets the frames it drew from.
+    /// Temporarily hides the Metal layer (e.g. during zoom grow/shrink animation) without dropping cached textures.
+    func hide() {
+        guard isShowing || !layer.isHidden else { return }
+        layer.isHidden = true
+        isShowing = false
+        lastJob = nil
+    }
+
+    /// Hides the layer until the next picture, shrinks its drawable backing to release IOSurfaces,
+    /// and forgets the frames it drew from.
     func reset() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.isHidden = true
+        layer.drawableSize = CGSize(width: 1, height: 1)
         CATransaction.commit()
         isShowing = false
         lastJob = nil

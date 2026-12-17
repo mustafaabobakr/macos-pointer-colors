@@ -46,12 +46,19 @@ final class ScreenZoom {
     private var lastPointerHere: CGPoint?
     /// The global area the zoom covers on screen: the whole display, or the lens; nil when not zoomed.
     var shownArea: CGRect? { isZoomed ? panel?.frame : nil }
+    /// Whether this zoom still owns a visible overlay panel (including during shrink-out animation).
+    var isActive: Bool { isZoomed || panel != nil }
+    /// Called after the zoom window and capture are torn down so shared GPU caches can be released when idle.
+    var onFinished: (() -> Void)?
     /// Where the zoom takes the pointer to be: where it was held, or where it is.
     private var pointer: CGPoint { heldPointer ?? NSEvent.mouseLocation }
     private var sharingType: NSWindow.SharingType { showsInScreenShare ? .readOnly : .none }
     /// How the screen's picture is enlarged: the display's smoothing, or a sharp picture of our own.
     var upscaling = ZoomUpscaling.smooth {
-        didSet { sharpener?.reset(); imageLayer.contents = latestFrame?.surface }
+        didSet {
+            sharpener?.reset()
+            imageLayer.contents = latestFrame?.surface
+        }
     }
     /// Seconds zooming in or out takes; 0 jumps.
     var animationLength: TimeInterval {
@@ -63,12 +70,17 @@ final class ScreenZoom {
     private let imageLayer = CALayer()
     private var stream: SCStream?
     private lazy var output = ZoomStreamOutput { [weak self] frame, source in self?.received(frame, from: source) }
-    /// Draws Sharp and Sharper over the capture; nil without a graphics chip that can, where they show smoothed.
-    private lazy var sharpener: ZoomSharpener? = {
-        guard let sharpener = ZoomSharpener() else { return nil }
-        imageLayer.addSublayer(sharpener.layer)
-        return sharpener
-    }()
+    /// Draws Sharp and Sharper over the capture; created on demand while zoomed and torn down on finish()
+    /// so CAMetalLayer IOSurface drawables (~63–95 MB per 4K display) are never retained while idle.
+    private var sharpener: ZoomSharpener?
+
+    private func activeSharpener() -> ZoomSharpener? {
+        if let sharpener { return sharpener }
+        guard let created = ZoomSharpener() else { return nil }
+        imageLayer.addSublayer(created.layer)
+        sharpener = created
+        return created
+    }
     /// The capture's newest frame, and how many have come, so a sharp picture is drawn again.
     private var latestFrame: HeldFrame?
     private var frameCount = 0
@@ -88,11 +100,23 @@ final class ScreenZoom {
     private var slide = CGVector.zero
     /// Snapshot of the last rendered static whole-screen state so idle display-link ticks skip CA transactions.
     private var lastWholeScreenState: WholeScreenState?
+    /// Snapshot of the last rendered lens state so stationary ticks skip CA transactions and Metal redraws.
+    private var lastLensState: LensState?
 
     private struct WholeScreenState: Equatable {
         let shown: CGRect
         let frameCount: Int
         let upscaling: ZoomUpscaling
+        let settlesMetalFX: Bool
+    }
+
+    private struct LensState: Equatable {
+        let shown: CGRect
+        let part: CGRect
+        let cornerRadius: CGFloat
+        let frameCount: Int
+        let upscaling: ZoomUpscaling
+        let settlesMetalFX: Bool
     }
 
     func toggle() {
@@ -132,6 +156,7 @@ final class ScreenZoom {
         lastLensMove = nil
         shownRect = nil
         lastWholeScreenState = nil
+        lastLensState = nil
         slide = .zero
         anchor = nil
         lastPointerHere = nil
@@ -139,17 +164,21 @@ final class ScreenZoom {
         displayLink?.invalidate()
         displayLink = nil
         panel?.orderOut(nil)
+        panel?.contentView = nil
         panel = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         imageLayer.contents = nil
+        sharpener?.reset()
+        sharpener?.layer.removeFromSuperlayer()
+        sharpener = nil
         CATransaction.commit()
         latestFrame = nil
-        sharpener?.reset()
         keyMonitors.forEach(NSEvent.removeMonitor)
         keyMonitors = []
         if let stream { Task { try? await stream.stopCapture() } }
         stream = nil
+        onFinished?()
     }
 
     // MARK: Capture
@@ -191,7 +220,8 @@ final class ScreenZoom {
         // of the resolution: colored text and edges blur, and some colors shift.
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
         configuration.showsCursor = false
-        configuration.queueDepth = 4
+        // Triple-buffered for smooth 120 Hz ProMotion capture; freed completely when zoom ends.
+        configuration.queueDepth = 3
         return SCStream(filter: filter, configuration: configuration, delegate: nil)
     }
 
@@ -284,25 +314,28 @@ final class ScreenZoom {
         let shownAmount = 1 + (amount - 1) * grown
         if style == .lens {
             lastWholeScreenState = nil
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
             placeLens(in: panel, at: mouse, amount: shownAmount, grown: grown)
-            CATransaction.commit()
         } else {
-            let focus = staysPut ? anchor ?? pointer : pointer
-            let around = ZoomGeometry.wholeScreen(pointer: focus, amount: shownAmount)
-            let shown = staysPut ? ZoomGeometry.slid(around, by: slide).rect : around
-            shownRect = shown
-            let state = WholeScreenState(shown: shown, frameCount: frameCount, upscaling: upscaling)
-            guard state != lastWholeScreenState else { return }
-            lastWholeScreenState = state
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            let targetFrame = CGRect(origin: .zero, size: screenFrame.size)
-            if imageLayer.frame != targetFrame { imageLayer.frame = targetFrame }
-            showPart(shown, syncWithTransaction: !animation.isFinished)
-            CATransaction.commit()
+            lastLensState = nil
+            placeWholeScreen(pointer: pointer, amount: shownAmount)
         }
+    }
+
+    private func placeWholeScreen(pointer: CGPoint, amount shownAmount: Double) {
+        let focus = staysPut ? anchor ?? pointer : pointer
+        let around = ZoomGeometry.wholeScreen(pointer: focus, amount: shownAmount)
+        let shown = staysPut ? ZoomGeometry.slid(around, by: slide).rect : around
+        shownRect = shown
+        let state = WholeScreenState(shown: shown, frameCount: frameCount, upscaling: upscaling,
+                                     settlesMetalFX: animation.isFinished)
+        guard state != lastWholeScreenState else { return }
+        lastWholeScreenState = state
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let targetFrame = CGRect(origin: .zero, size: screenFrame.size)
+        if imageLayer.frame != targetFrame { imageLayer.frame = targetFrame }
+        showPart(shown)
+        CATransaction.commit()
     }
 
     /// Slides a whole-screen zoom that stays put the way a scroll of `delta` moves content (points on
@@ -340,13 +373,24 @@ final class ScreenZoom {
         let lens = glidedLensFrame(pointer: local, lens: lensShape.size(width: lensSize))
         // On whole pixels, so the picture lands on the screen's pixels one to one, never blurred by a resample.
         let shown = ZoomGeometry.pixelAligned(lensGrowth.frame(grown, lens: lens, pointer: local), scale: panel.backingScaleFactor)
-        panel.setFrame(CGRect(x: screenFrame.minX + shown.minX, y: screenFrame.maxY - shown.maxY,
-                              width: shown.width, height: shown.height), display: false)
-        imageLayer.frame = CGRect(origin: .zero, size: shown.size)
-        imageLayer.cornerRadius = lensShape.cornerRadius(for: shown.size)
+        let cornerRadius = lensShape.cornerRadius(for: shown.size)
         let area = lensView.shownArea(pointer: local, lens: shown, amount: amount, spot: lensViewSpot)
-        showPart(CGRect(x: area.minX / screenFrame.width, y: area.minY / screenFrame.height,
-                        width: area.width / screenFrame.width, height: area.height / screenFrame.height))
+        let part = CGRect(x: area.minX / screenFrame.width, y: area.minY / screenFrame.height,
+                          width: area.width / screenFrame.width, height: area.height / screenFrame.height)
+        let state = LensState(shown: shown, part: part, cornerRadius: cornerRadius, frameCount: frameCount,
+                              upscaling: upscaling, settlesMetalFX: animation.isFinished)
+        guard state != lastLensState else { return }
+        lastLensState = state
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let panelFrame = CGRect(x: screenFrame.minX + shown.minX, y: screenFrame.maxY - shown.maxY,
+                                width: shown.width, height: shown.height)
+        if panel.frame != panelFrame { panel.setFrame(panelFrame, display: false) }
+        let layerFrame = CGRect(origin: .zero, size: shown.size)
+        if imageLayer.frame != layerFrame { imageLayer.frame = layerFrame }
+        if imageLayer.cornerRadius != cornerRadius { imageLayer.cornerRadius = cornerRadius }
+        showPart(part)
+        CATransaction.commit()
     }
 
     /// Where the placement puts the lens, reached by easing its offset from the pointer, so it glides
@@ -369,19 +413,29 @@ final class ScreenZoom {
         guard let stream, ObjectIdentifier(stream) == source else { return }
         latestFrame = frame
         frameCount += 1
-        if sharpener?.isShowing != true { imageLayer.contents = frame.surface }
+        if sharpener?.isShowing != true {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            imageLayer.contents = frame.surface
+            CATransaction.commit()
+        }
     }
 
     /// Shows `part` of the display (units from its top left) across the image layer. A sharp choice
     /// draws it over the capture in this same frame; until it first does, the capture shows smoothed.
-    private func showPart(_ part: CGRect, syncWithTransaction: Bool = true) {
+    /// During grow/shrink animation (`!animation.isFinished`), MetalFX uses ephemeral Lanczos sharpening
+    /// on the same Metal layer so animation stays 120 Hz smooth with zero throwaway 85 MB MetalFX stages.
+    private func showPart(_ part: CGRect) {
         imageLayer.contentsRect = ZoomGeometry.layerRect(part)
-        guard let enlargement = upscaling.enlargement, let frame = latestFrame, let sharpener, sharpener.canDraw(enlargement) else { return }
+        guard let configured = upscaling.enlargement, let frame = latestFrame else { return }
+        let enlargement: ZoomEnlargement = (configured == .metalFX && !animation.isFinished)
+            ? .lanczos(sharpening: SharpEnlarger.metalFXSharpening)
+            : configured
+        guard let sharpener = activeSharpener(), sharpener.canDraw(enlargement) else { return }
         let scale = panel?.backingScaleFactor ?? 1
         if sharpener.layer.frame != imageLayer.bounds { sharpener.layer.frame = imageLayer.bounds }
         let size = CGSize(width: imageLayer.bounds.width * scale, height: imageLayer.bounds.height * scale)
-        sharpener.show(frame, number: frameCount, part: part, size: size, enlargement: enlargement,
-                       syncWithTransaction: syncWithTransaction)
+        sharpener.show(frame, number: frameCount, part: part, size: size, enlargement: enlargement)
         // Covered by the sharp picture, so the window server needn't draw the capture too.
         if sharpener.isShowing, imageLayer.contents != nil { imageLayer.contents = nil }
     }

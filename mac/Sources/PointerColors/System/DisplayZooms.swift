@@ -15,8 +15,14 @@ final class DisplayZooms {
         guard let id = NSScreen.screens.first(where: { $0.frame.contains(mouse) })?.displayID else { return nil }
         if let zoom = zooms[id] { return zoom }
         let zoom = make()
+        zoom.onFinished = { [weak self] in self?.releaseIdleCaches() }
         zooms[id] = zoom
         return zoom
+    }
+
+    private func releaseIdleCaches() {
+        guard !zooms.values.contains(where: \.isActive) else { return }
+        SharpEnlarger.shared?.releaseCaches()
     }
 
     /// Whether the display under the pointer is zoomed in, without making it a zoom.
