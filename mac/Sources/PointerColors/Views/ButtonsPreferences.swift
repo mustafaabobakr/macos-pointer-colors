@@ -98,7 +98,7 @@ private struct NavigationAppsSection: View {
     var body: some View {
         SettingsCard("Apps with their own back and forward keys", anchor: "buttons.apps") {
             ForEach(buttons.navigationApps) { app in
-                NavigationAppRow(app: app) { change in
+                NavigationAppRow(app: app, isOn: $buttons[navigationAppOn: app.id].revealing()) { change in
                     buttons.changeNavigationApp(app.id, change)
                 } remove: {
                     buttons.removeNavigationApp(app.id)
@@ -123,6 +123,7 @@ private struct NavigationAppsSection: View {
 /// One listed app: its name and an on/off switch, with its back and forward keys and Remove below.
 private struct NavigationAppRow: View {
     let app: NavigationApp
+    @Binding var isOn: Bool
     let change: ((inout NavigationApp) -> Void) -> Void
     let remove: () -> Void
     @Environment(\.appTextScale) private var scale
@@ -133,7 +134,7 @@ private struct NavigationAppRow: View {
                 AppIcon(bundleID: app.bundleID)
                 Text(app.name)
                 Spacer()
-                Toggle(app.name, isOn: Binding(get: { app.isOn }, set: { isOn in change { $0.isOn = isOn } }).revealing())
+                Toggle(app.name, isOn: $isOn)
                     .labelsHidden()
                     .toggleStyle(.switch)
             }

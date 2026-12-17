@@ -15,7 +15,7 @@ enum HighlightPreviewScene {
 }
 
 /// The settings one picture is drawn with: the overlay's style plus what only the pictures vary.
-struct HighlightPreviewSample {
+struct HighlightPreviewSample: Equatable {
     var style: HighlightStyle
     var pressScale: Double
     /// The laser picture draws its trail.

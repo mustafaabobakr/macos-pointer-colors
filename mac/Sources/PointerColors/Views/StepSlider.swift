@@ -35,17 +35,47 @@ struct StepSlider: View {
     }
 
     @ViewBuilder private var slider: some View {
-        if let step {
-            Slider(value: position, in: range, step: step)
+        if icons?.isReversed == true {
+            ReversedSlider(value: $value, range: range, step: step)
+        } else if let step {
+            Slider(value: $value, in: range, step: step)
         } else {
-            Slider(value: position, in: range)
+            Slider(value: $value, in: range)
         }
     }
+}
 
-    /// Where the knob sits: the value, or for a reversed slider its mirror, so the largest is on the left.
-    private var position: Binding<Double> {
-        guard icons?.isReversed == true else { return $value }
-        let (low, high) = (range.lowerBound, range.upperBound)
-        return Binding(get: { high + low - value }, set: { value = high + low - $0 })
+/// Mirrors a slider's value across `range` so the largest value sits on the left without a closure `Binding`.
+private struct ReversedSlider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double?
+    @State private var mirrored: Double
+
+    init(value: Binding<Double>, range: ClosedRange<Double>, step: Double?) {
+        _value = value
+        self.range = range
+        self.step = step
+        _mirrored = State(initialValue: range.upperBound + range.lowerBound - value.wrappedValue)
+    }
+
+    var body: some View {
+        slider
+            .onChange(of: mirrored) { _, next in
+                let actual = range.upperBound + range.lowerBound - next
+                if actual != value { value = actual }
+            }
+            .onChange(of: value) { _, next in
+                let target = range.upperBound + range.lowerBound - next
+                if target != mirrored { mirrored = target }
+            }
+    }
+
+    @ViewBuilder private var slider: some View {
+        if let step {
+            Slider(value: $mirrored, in: range, step: step)
+        } else {
+            Slider(value: $mirrored, in: range)
+        }
     }
 }

@@ -429,6 +429,12 @@ final class AppModel {
         library.setHidden(hidden, id: pair.id)
     }
 
+    /// KeyPath-friendly visibility binding for a pair row in Preferences › Pairs.
+    subscript(showsPair pair: PointerPair) -> Bool {
+        get { !library.hiddenIDs.contains(pair.id) }
+        set { setHidden(!newValue, pair: pair) }
+    }
+
     func importCustom(from data: Data) throws {
         try library.importCustom(from: data)
     }

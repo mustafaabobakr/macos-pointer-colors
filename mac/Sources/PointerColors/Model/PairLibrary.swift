@@ -5,6 +5,9 @@ import Foundation
 struct PairLibrary {
     private(set) var custom: [PointerPair]
     private(set) var hiddenIDs: Set<String>
+    private(set) var all: [PointerPair] = []
+    private(set) var visible: [PointerPair] = []
+    private(set) var visibleSections: [PairSection] = []
 
     private let defaults: UserDefaults
     private static let customKey = "customPairs"
@@ -14,10 +17,8 @@ struct PairLibrary {
         self.defaults = defaults
         custom = Self.decode([PointerPair].self, defaults.data(forKey: Self.customKey)) ?? []
         hiddenIDs = Set(defaults.stringArray(forKey: Self.hiddenKey) ?? [])
+        rebuildCache()
     }
-
-    var all: [PointerPair] { PointerPair.builtIns + custom }
-    var visible: [PointerPair] { all.filter { !hiddenIDs.contains($0.id) } }
 
     func pair(id: String?) -> PointerPair? {
         guard let id else { return nil }
@@ -31,23 +32,27 @@ struct PairLibrary {
 
     mutating func add(_ pair: PointerPair) {
         custom.append(pair)
+        rebuildCache()
         save()
     }
 
     mutating func update(_ pair: PointerPair) {
         guard let index = custom.firstIndex(where: { $0.id == pair.id }) else { return }
         custom[index] = pair
+        rebuildCache()
         save()
     }
 
     mutating func remove(id: String) {
         custom.removeAll { $0.id == id }
         hiddenIDs.remove(id)
+        rebuildCache()
         save()
     }
 
     mutating func setHidden(_ hidden: Bool, id: String) {
         if hidden { hiddenIDs.insert(id) } else { hiddenIDs.remove(id) }
+        rebuildCache()
         save()
     }
 
@@ -55,7 +60,14 @@ struct PairLibrary {
     mutating func importCustom(from data: Data) throws {
         let pairs = try JSONDecoder().decode([PointerPair].self, from: data)
         custom = pairs.map { PointerPair.custom(name: $0.name, outline: $0.outline, fill: $0.fill) }
+        rebuildCache()
         save()
+    }
+
+    private mutating func rebuildCache() {
+        all = PointerPair.builtIns + custom
+        visible = all.filter { !hiddenIDs.contains($0.id) }
+        visibleSections = PairSection.sections(for: visible)
     }
 
     func exportCustom() throws -> Data {

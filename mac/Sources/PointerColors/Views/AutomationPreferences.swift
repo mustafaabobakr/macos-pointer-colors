@@ -19,8 +19,12 @@ struct AutomationPreferences: View {
                 SettingsCard("Finding the pointer", anchor: "automation.finding") {
                     SettingsToggle("Shake mouse pointer to locate", symbol: "arrow.left.and.right",
                                    caption: "Move the pointer back and forth quickly to make it bigger for a moment.",
-                                   isOn: Binding(get: { shakeToFind }, set: { shakeToFind = $0; model.setShakeToFind($0) }))
+                                   isOn: $shakeToFind)
                         .disabled(model.shakeToFind == nil)
+                        .onChange(of: shakeToFind) { _, isOn in
+                            guard model.shakeToFind != isOn else { return }
+                            model.setShakeToFind(isOn)
+                        }
                     PointerLocationRows(locator: model.locator)
                 }
                 .featureSpot("pointer-location")
@@ -114,22 +118,24 @@ private struct AppearanceSection: View {
                 .resettable($automation.followsAppearance, to: AppSettings.factory.followsAppearance)
                 .featureSpot("clip-follows-appearance")
             Reveal(isShown: automation.followsAppearance) {
-                pairPicker("Light appearance", symbol: "sun.max", selection: $automation.lightPairID,
+                pairPicker("Light appearance", symbol: "sun.max",
+                           selection: $automation.optionalLightPairID, resettable: $automation.lightPairID,
                            defaultID: AppSettings.factory.lightPairID)
-                pairPicker("Dark appearance", symbol: "moon", selection: $automation.darkPairID,
+                pairPicker("Dark appearance", symbol: "moon",
+                           selection: $automation.optionalDarkPairID, resettable: $automation.darkPairID,
                            defaultID: AppSettings.factory.darkPairID)
             }
         }
     }
 
     /// A pair menu for one appearance, with a reset back to `defaultID`.
-    private func pairPicker(_ title: LocalizedStringKey, symbol: String, selection: Binding<String>,
-                            defaultID: String) -> some View {
+    private func pairPicker(_ title: LocalizedStringKey, symbol: String, selection: Binding<String?>,
+                            resettable: Binding<String>, defaultID: String) -> some View {
         SettingsRow(title, symbol: symbol) {
-            PairMenuButton(selection: Binding(get: { selection.wrappedValue }, set: { if let id = $0 { selection.wrappedValue = id } }),
+            PairMenuButton(selection: selection,
                            pairs: pairs, accessibilityTitle: String(localized: "Pair for this appearance"), allowsNone: false)
                 .fixedSize()
         }
-        .resettable(selection, to: defaultID)
+        .resettable(resettable, to: defaultID)
     }
 }

@@ -78,6 +78,17 @@ final class Automation {
     var perDisplaySizes: Bool {
         didSet { settings.perDisplaySizes = perDisplaySizes; updatePointerTracking() }
     }
+    /// Optional binding adapters for `PairMenuButton` when nil is disallowed.
+    var optionalLightPairID: String? {
+        get { lightPairID }
+        set { if let newValue { lightPairID = newValue } }
+    }
+
+    var optionalDarkPairID: String? {
+        get { darkPairID }
+        set { if let newValue { darkPairID = newValue } }
+    }
+
     /// When on, a display can have its own pair; displays without one use the main pair.
     var perDisplayColors: Bool {
         didSet {

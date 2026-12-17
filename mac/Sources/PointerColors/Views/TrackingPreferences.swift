@@ -65,6 +65,7 @@ private struct NumberSlider<Accessory: View>: View {
     let reset: () -> Void
     var spot: String?
     @ViewBuilder var accessory: () -> Accessory
+    @State private var fieldValue: Double
 
     init(title: LocalizedStringKey, symbol: String, range: ClosedRange<Double>, fractionDigits: Int, value: Binding<Double>,
          defaultValue: Double, reset: @escaping () -> Void, spot: String? = nil,
@@ -78,6 +79,7 @@ private struct NumberSlider<Accessory: View>: View {
         self.reset = reset
         self.spot = spot
         self.accessory = accessory
+        _fieldValue = State(initialValue: value.wrappedValue)
     }
 
     var body: some View {
@@ -87,12 +89,20 @@ private struct NumberSlider<Accessory: View>: View {
                 accessory()
                 StepSlider(value: $value, range: range, nudge: pow(10, -Double(fractionDigits)), icons: .speed,
                            title: Text(title), spot: spot)
-                TextField("", value: Binding(get: { value }, set: { value = $0.clamped(to: range) }),
+                TextField("", value: $fieldValue,
                           format: .number.precision(.fractionLength(0...fractionDigits)))
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing)
                     .frame(width: 64)
+                    .onChange(of: fieldValue) { _, next in
+                        let clamped = next.clamped(to: range)
+                        if clamped != fieldValue { fieldValue = clamped }
+                        if clamped != value { value = clamped }
+                    }
+                    .onChange(of: value) { _, next in
+                        if next != fieldValue { fieldValue = next }
+                    }
                 Button(action: reset) { Image(systemName: "arrow.counterclockwise") }
                     .buttonStyle(.borderless)
                     .help(String(localized: "Reset to the default, \(defaultValue.formatted(.number.precision(.fractionLength(0...fractionDigits))))"))

@@ -23,9 +23,10 @@ struct PairSection: Identifiable {
         }
     }
 
+    private static let knownIDs = Set(order.map(\.id))
+
     private static func key(_ pair: PointerPair) -> String {
         if pair.isCustom { return "custom" }
-        let known = order.map(\.id)
-        return pair.group.flatMap { known.contains($0) ? $0 : nil } ?? "colors"
+        return pair.group.flatMap { knownIDs.contains($0) ? $0 : nil } ?? "colors"
     }
 }

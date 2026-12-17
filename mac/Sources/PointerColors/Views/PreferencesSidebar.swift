@@ -9,33 +9,35 @@ struct PreferencesSidebar: View {
     let activeResult: Int?
     let open: (SettingsSearchResult) -> Void
     @State private var collapsed: Set<PreferencesGroup> = []
-    /// The page just clicked, handed to the router once the list's update is over.
-    @State private var pick: PreferencesTab?
+    /// Synced with `router.tab` outside search so `List` uses a direct `@State` KeyPath binding.
+    @State private var listSelection: PreferencesTab?
     @Environment(\.appTextScale) private var scale
 
     var body: some View {
         ScrollViewReader { proxy in
-            List(selection: selection) {
+            List(selection: $listSelection) {
                 if isSearching { searchRows } else { pageRows }
             }
             .listStyle(.sidebar)
             .environment(\.sidebarRowSize, scale > 1.1 ? .large : .medium)
             .overlay { if isSearching && results.isEmpty { noMatches } }
-            .onChange(of: pick) { _, tab in
-                guard let tab else { return }
-                pick = nil
+            .onAppear { listSelection = isSearching ? nil : router.tab }
+            .onChange(of: isSearching) { _, searching in
+                listSelection = searching ? nil : router.tab
+            }
+            .onChange(of: listSelection) { _, tab in
+                guard !isSearching, let tab, tab != router.tab else { return }
                 router.show(tab)
             }
             .onChange(of: activeResult) { _, index in
                 guard let index, results.indices.contains(index) else { return }
                 proxy.scrollTo(results[index].id)
             }
-            .onChange(of: router.tab) { _, tab in collapsed.remove(PreferencesGroup.containing(tab)) }
+            .onChange(of: router.tab) { _, tab in
+                collapsed.remove(PreferencesGroup.containing(tab))
+                if !isSearching, listSelection != tab { listSelection = tab }
+            }
         }
-    }
-
-    private var selection: Binding<PreferencesTab?> {
-        Binding(get: { isSearching ? nil : pick ?? router.tab }, set: { pick = $0 })
     }
 
     private var pageRows: some View {

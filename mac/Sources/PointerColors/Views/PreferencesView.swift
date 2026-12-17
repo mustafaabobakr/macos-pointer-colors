@@ -35,7 +35,7 @@ struct PreferencesView: View {
             HStack(spacing: 0) {
                 sidebar(results: []).frame(width: 220 * scale)
                 Divider()
-                detail
+                PreferencesDetailView(model: model, router: router, scale: scale, reduceMotion: reduceMotion)
             }
         } else {
             splitView
@@ -60,7 +60,7 @@ struct PreferencesView: View {
             // One fixed width that fits the widest row, so the divider can't be dragged.
             .navigationSplitViewColumnWidth(SettingsLayout.sidebarWidth * scale)
         } detail: {
-            detail
+            PreferencesDetailView(model: model, router: router, scale: scale, reduceMotion: reduceMotion)
         }
         .onChange(of: query) {
             searchResults = SettingsSearch.results(for: query)
@@ -80,7 +80,58 @@ struct PreferencesView: View {
                            activeResult: activeResult, open: open)
     }
 
-    private var detail: some View {
+    @ToolbarContentBuilder private var navigationButtons: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            let title = columns == .detailOnly ? String(localized: "Show Sidebar") : String(localized: "Hide Sidebar")
+            Button(title, systemImage: "sidebar.left", action: toggleSidebar)
+                .keyboardShortcut("s", modifiers: [.control, .command])
+                .help(title)
+        }
+        ToolbarItemGroup(placement: .navigation) {
+            Button("Back", systemImage: "chevron.backward", action: router.goBack)
+                .keyboardShortcut("[", modifiers: .command)
+                .disabled(!router.canGoBack)
+                .help("Back")
+            Button("Forward", systemImage: "chevron.forward", action: router.goForward)
+                .keyboardShortcut("]", modifiers: .command)
+                .disabled(!router.canGoForward)
+                .help("Forward")
+        }
+    }
+
+    private func toggleSidebar() {
+        let next: NavigationSplitViewVisibility = columns == .detailOnly ? .all : .detailOnly
+        withAnimation(reduceMotion ? nil : .default) { columns = next }
+    }
+
+    private func open(_ result: SettingsSearchResult) {
+        router.show(result.tab, focus: result.anchor)
+        query = ""
+        activeResult = nil
+    }
+
+    private func openActive(in results: [SettingsSearchResult]) -> Bool {
+        let index = activeResult ?? 0
+        guard isSearching, results.indices.contains(index) else { return false }
+        open(results[index])
+        return true
+    }
+
+    private func moveResult(by delta: Int, in results: [SettingsSearchResult]) -> Bool {
+        guard isSearching, !results.isEmpty else { return false }
+        activeResult = min(max((activeResult ?? -1) + delta, 0), results.count - 1)
+        return true
+    }
+}
+
+/// Detail column isolated from sidebar search state so typing in search doesn't re-evaluate the page.
+private struct PreferencesDetailView: View {
+    let model: AppModel
+    let router: PreferencesRouter
+    let scale: CGFloat
+    let reduceMotion: Bool
+
+    var body: some View {
         ScrollViewReader { proxy in
             page
                 .id(router.tab)
@@ -134,49 +185,6 @@ struct PreferencesView: View {
         case .whatsNew: WhatsNewPreferences()
         default: ShortcutsPreferences(model: model)
         }
-    }
-
-    @ToolbarContentBuilder private var navigationButtons: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            let title = columns == .detailOnly ? String(localized: "Show Sidebar") : String(localized: "Hide Sidebar")
-            Button(title, systemImage: "sidebar.left", action: toggleSidebar)
-                .keyboardShortcut("s", modifiers: [.control, .command])
-                .help(title)
-        }
-        ToolbarItemGroup(placement: .navigation) {
-            Button("Back", systemImage: "chevron.backward", action: router.goBack)
-                .keyboardShortcut("[", modifiers: .command)
-                .disabled(!router.canGoBack)
-                .help("Back")
-            Button("Forward", systemImage: "chevron.forward", action: router.goForward)
-                .keyboardShortcut("]", modifiers: .command)
-                .disabled(!router.canGoForward)
-                .help("Forward")
-        }
-    }
-
-    private func toggleSidebar() {
-        let next: NavigationSplitViewVisibility = columns == .detailOnly ? .all : .detailOnly
-        withAnimation(reduceMotion ? nil : .default) { columns = next }
-    }
-
-    private func open(_ result: SettingsSearchResult) {
-        router.show(result.tab, focus: result.anchor)
-        query = ""
-        activeResult = nil
-    }
-
-    private func openActive(in results: [SettingsSearchResult]) -> Bool {
-        let index = activeResult ?? 0
-        guard isSearching, results.indices.contains(index) else { return false }
-        open(results[index])
-        return true
-    }
-
-    private func moveResult(by delta: Int, in results: [SettingsSearchResult]) -> Bool {
-        guard isSearching, !results.isEmpty else { return false }
-        activeResult = min(max((activeResult ?? -1) + delta, 0), results.count - 1)
-        return true
     }
 
     /// Scrolls to the card a search result asked for, then lets its outline fade.
@@ -353,6 +361,7 @@ private struct FeedbackCard: View {
 private struct BackupSection: View {
     let model: AppModel
     @State private var pendingImport: Data?
+    @State private var showImportConfirmation = false
     @State private var errorMessage: String?
 
     var body: some View {
@@ -368,12 +377,13 @@ private struct BackupSection: View {
         }
         .featureSpot("backup")
         .animation(.reveal, value: errorMessage)
-        .confirmationDialog("Replace all settings?", isPresented: Binding(
-            get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }
-        )) {
+        .confirmationDialog("Replace all settings?", isPresented: $showImportConfirmation) {
             Button("Import and Relaunch", role: .destructive, action: importPending)
         } message: {
             Text("Your current settings are replaced by the file's, and Pointer Colors relaunches.")
+        }
+        .onChange(of: showImportConfirmation) { _, shown in
+            if !shown { pendingImport = nil }
         }
     }
 
@@ -396,6 +406,7 @@ private struct BackupSection: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             pendingImport = try Data(contentsOf: url)
+            showImportConfirmation = true
             errorMessage = nil
         } catch {
             errorMessage = String(localized: "Couldn't import that file: \(error.localizedDescription)")
@@ -531,7 +542,7 @@ private struct PairsPreferences: View {
 }
 
 private struct PairRow: View {
-    let model: AppModel
+    @Bindable var model: AppModel
     let pair: PointerPair
     let onEdit: () -> Void
     @Environment(\.appTextScale) private var scale
@@ -549,12 +560,9 @@ private struct PairRow: View {
                 Button("Edit", action: onEdit).controlSize(.small)
                 Button("Delete", role: .destructive) { model.removeCustom(pair) }.controlSize(.small)
             }
-            Toggle("Show \(pair.name)", isOn: Binding(
-                get: { !model.library.hiddenIDs.contains(pair.id) },
-                set: { model.setHidden(!$0, pair: pair) }
-            ))
-            .labelsHidden()
-            .toggleStyle(.switch)
+            Toggle("Show \(pair.name)", isOn: $model[showsPair: pair])
+                .labelsHidden()
+                .toggleStyle(.switch)
         }
         .featureSpot("clip-row-\(pair.id)")
     }

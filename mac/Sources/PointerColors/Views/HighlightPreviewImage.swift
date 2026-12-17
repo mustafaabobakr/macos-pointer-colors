@@ -10,15 +10,26 @@ struct HighlightPreviewImage: View {
     /// Draws everything this many times larger than the overlay would, for a big picture.
     var zoom: CGFloat = 1
 
-    /// A fixed moment the sample scene is drawn at.
-    private static let now: TimeInterval = 1_000
-
-    /// How far into the pulse each of the three pictured pulses is. Frost and Bokeh change most in
-    /// their first frames, so theirs show the pieces flying out, mid-burst and the first frame.
-    private static let pulseAges: [PulseStyle: [Double]] = [.frost: [0.45, 0.2, 0.03], .bokeh: [0.55, 0.25, 0.03]]
-
-    private var style: HighlightStyle { sample.style }
     @Environment(\.previewBackdrop) private var backdrop
+
+    var body: some View {
+        HighlightPreviewBody(scene: scene, pair: pair, sample: sample, zoom: zoom, backdrop: backdrop)
+            .equatable()
+    }
+}
+
+/// Equatable inner view with explicit `backdrop` so SwiftUI skips `GeometryReader`, `HighlightScene`
+/// construction, and `Canvas` draws whenever visual inputs are unchanged.
+private struct HighlightPreviewBody: View, Equatable {
+    let scene: HighlightPreviewScene
+    let pair: PointerPair
+    let sample: HighlightPreviewSample
+    let zoom: CGFloat
+    let backdrop: PreviewBackdrop
+
+    private static let now: TimeInterval = 1_000
+    private static let pulseAges: [PulseStyle: [Double]] = [.frost: [0.45, 0.2, 0.03], .bokeh: [0.55, 0.25, 0.03]]
+    private var style: HighlightStyle { sample.style }
 
     var body: some View {
         if scene == .press { pressImage } else { sceneImage }

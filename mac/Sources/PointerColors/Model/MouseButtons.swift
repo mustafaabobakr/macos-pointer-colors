@@ -95,6 +95,12 @@ final class MouseButtons {
         change(&navigationApps[index])
     }
 
+    /// KeyPath-friendly binding for a listed navigation app's toggle.
+    subscript(navigationAppOn id: NavigationApp.ID) -> Bool {
+        get { navigationApps.first { $0.id == id }?.isOn ?? false }
+        set { changeNavigationApp(id) { $0.isOn = newValue } }
+    }
+
     func removeNavigationApp(_ id: NavigationApp.ID) {
         navigationApps.removeAll { $0.id == id }
     }

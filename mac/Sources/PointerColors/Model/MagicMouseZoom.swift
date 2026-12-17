@@ -285,6 +285,12 @@ final class MagicMouseZoom {
         nativeZoomApps[index].isOn = isOn
     }
 
+    /// KeyPath-friendly binding for a listed native-zoom app's toggle.
+    subscript(nativeZoomAppOn id: ZoomApp.ID) -> Bool {
+        get { nativeZoomApps.first { $0.id == id }?.isOn ?? false }
+        set { setNativeZoomApp(id, isOn: newValue) }
+    }
+
     func removeNativeZoomApp(_ id: ZoomApp.ID) {
         nativeZoomApps.removeAll { $0.id == id }
     }

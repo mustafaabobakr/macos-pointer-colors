@@ -6,8 +6,6 @@ struct MenuContentView: View {
     @State private var isAddingCustom = false
     @State private var editingPair: PointerPair?
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 5)
-
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if model.needsFullDiskAccess { PermissionBanner(model: model) }
@@ -18,15 +16,23 @@ struct MenuContentView: View {
                 }
                 .featureSpot("current-pair")
             }
-            MenuCard("POINTER SIZE") { sizeRow }.featureSpot("pointer-size")
+            MenuCard("POINTER SIZE") {
+                MenuSizeSection(model: model, scale: scale)
+            }
+            .featureSpot("pointer-size")
             MenuCard("PREVIEW") {
                 VisibilityPreviews(pair: model.selectedPair, pointerScale: model.scale)
                 // The header shows it when it's on.
                 if !model.menuShowsCurrentPair { ContrastWarning(pair: model.selectedPair) }
             }
             .featureSpot("previews")
-            MenuCard("PAIRS") { addCustomButton } content: { pairGrid }
-                .featureSpot("menu-pairs")
+            MenuCard("PAIRS") { addCustomButton } content: {
+                MenuPairGridSection(sections: model.library.visibleSections, selectedID: model.selectedID, scale: scale,
+                                    onChoose: model.choose,
+                                    onEdit: { isAddingCustom = false; editingPair = $0 },
+                                    onDelete: model.removeCustom)
+            }
+            .featureSpot("menu-pairs")
             if isAddingCustom {
                 CustomPairEditor(title: String(localized: "New custom pair"), initial: nil) { name, outline, fill in
                     model.addCustom(name: name, outline: outline, fill: fill)
@@ -57,14 +63,12 @@ struct MenuContentView: View {
             }
             .disabled(model.needsFullDiskAccess)
             MenuCard("HIGHLIGHT") {
-                HighlightPreviewCards(highlight: model.highlight,
-                                      style: HighlightStyle(settings: model.highlight, pair: model.selectedPair,
-                                                            pointerScale: model.scale),
-                                      pair: model.selectedPair, imageHeight: 64 * scale)
+                MenuHighlightSection(highlight: model.highlight, pair: model.selectedPair,
+                                     pointerScale: model.scale, imageHeight: 64 * scale)
             }
             .featureSpot("menu-highlight")
             Divider()
-            footer
+            MenuFooterSection(model: model, scale: scale)
         }
         .padding(14)
         // Never shorter than the content needs: the menu window can come up a line short, and
@@ -84,7 +88,23 @@ struct MenuContentView: View {
 
     private var scale: CGFloat { model.textScale }
 
-    private var sizeRow: some View {
+    /// In the card's heading, outside the scroll area, so it's always reachable.
+    private var addCustomButton: some View {
+        Button { isAddingCustom = true } label: {
+            Label("Add custom", systemImage: "plus.circle.fill").appFont(.caption, weight: .semibold)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.small)
+        .help("Add a custom pair")
+        .accessibilityLabel("Add a custom pair")
+    }
+}
+
+private struct MenuSizeSection: View {
+    @Bindable var model: AppModel
+    let scale: CGFloat
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Group {
                 if model.automation.perDisplaySizes {
@@ -121,30 +141,29 @@ struct MenuContentView: View {
             .accessibilityLabel("Reset pointer size to default")
         }
     }
+}
 
+private struct MenuPairGridSection: View {
+    let sections: [PairSection]
+    let selectedID: String?
+    let scale: CGFloat
+    let onChoose: (PointerPair) -> Void
+    let onEdit: (PointerPair) -> Void
+    let onDelete: (PointerPair) -> Void
+
+    private static let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 5)
     /// Three rows of tiles; more pairs scroll inside, so custom pairs never stretch the menu.
-    private var pairGridHeight: CGFloat { (3 * 62 + 2 * 6) * scale }
+    private var height: CGFloat { (3 * 62 + 2 * 6) * scale }
 
-    /// In the card's heading, outside the scroll area, so it's always reachable.
-    private var addCustomButton: some View {
-        Button { isAddingCustom = true } label: {
-            Label("Add custom", systemImage: "plus.circle.fill").appFont(.caption, weight: .semibold)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.small)
-        .help("Add a custom pair")
-        .accessibilityLabel("Add a custom pair")
-    }
-
-    private var pairGrid: some View {
+    var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(PairSection.sections(for: model.library.visible)) { section in
+                ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(section.title).appFont(.caption, weight: .semibold).foregroundStyle(.secondary)
-                        LazyVGrid(columns: columns, spacing: 6) {
+                        LazyVGrid(columns: Self.columns, spacing: 6) {
                             ForEach(section.pairs) { pair in
-                                PairTile(pair: pair, isSelected: pair.id == model.selectedID, scale: scale) { model.choose(pair) }
+                                PairTile(pair: pair, isSelected: pair.id == selectedID, scale: scale) { onChoose(pair) }
                                     .featureSpot("clip-pair-\(pair.id)")
                                     .contextMenu { if pair.isCustom { customPairMenu(pair) } }
                                     .overlay(alignment: .top) { if pair.isCustom { customPairButtons(pair) } }
@@ -155,20 +174,20 @@ struct MenuContentView: View {
             }
             .padding(.trailing, 2)
         }
-        .frame(height: pairGridHeight)
+        .frame(height: height)
         .scrollIndicators(.automatic)
     }
 
     /// Small edit and delete buttons on a custom tile's top corners.
     private func customPairButtons(_ pair: PointerPair) -> some View {
         HStack {
-            Button { isAddingCustom = false; editingPair = pair } label: {
+            Button { onEdit(pair) } label: {
                 Image(systemName: "pencil.circle.fill")
             }
             .help("Edit \(pair.name)")
             .accessibilityLabel("Edit \(pair.name)")
             Spacer()
-            Button { model.removeCustom(pair) } label: {
+            Button { onDelete(pair) } label: {
                 Image(systemName: "trash.circle.fill").foregroundStyle(.white, .red)
             }
             .help("Delete \(pair.name)")
@@ -180,11 +199,29 @@ struct MenuContentView: View {
     }
 
     @ViewBuilder private func customPairMenu(_ pair: PointerPair) -> some View {
-        Button("Edit…") { isAddingCustom = false; editingPair = pair }
-        Button("Delete", role: .destructive) { model.removeCustom(pair) }
+        Button("Edit…") { onEdit(pair) }
+        Button("Delete", role: .destructive) { onDelete(pair) }
     }
+}
 
-    private var footer: some View {
+private struct MenuHighlightSection: View {
+    let highlight: PointerHighlight
+    let pair: PointerPair
+    let pointerScale: Double
+    let imageHeight: CGFloat
+
+    var body: some View {
+        HighlightPreviewCards(highlight: highlight,
+                              style: HighlightStyle(settings: highlight, pair: pair, pointerScale: pointerScale),
+                              pair: pair, imageHeight: imageHeight)
+    }
+}
+
+private struct MenuFooterSection: View {
+    let model: AppModel
+    let scale: CGFloat
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             MenuRow(title: String(localized: "Preferences…"), shortcut: "⌘,") {
                 PreferencesWindow.shared.show(model: model)
