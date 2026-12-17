@@ -504,6 +504,18 @@ final class AppModel {
 }
 
 extension AppModel {
+    /// KeyPath binding projection for the pointer scale slider.
+    var editableScale: Double {
+        get { scale }
+        set { setScale(newValue) }
+    }
+
+    /// KeyPath binding projection for the Launch at login toggle.
+    var editableLaunchAtLogin: Bool {
+        get { launchAtLogin }
+        set { setLaunchAtLogin(newValue) }
+    }
+
     /// Follows macOS light/dark changes so the System theme updates live.
     func observeSystemAppearance() {
         let name = Notification.Name("AppleInterfaceThemeChangedNotification")

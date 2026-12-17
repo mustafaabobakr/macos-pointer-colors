@@ -81,11 +81,18 @@ struct DrainReport: Equatable {
 }
 
 /// Something the report suggests.
-enum DrainTip: Equatable {
+enum DrainTip: Equatable, Identifiable {
     /// Idle drain is this share of a day's: switching the mouse off when away saves it.
     case idle(share: Double)
     /// Charges last this much less than the first ones.
     case wear(trend: Double)
+
+    var id: String {
+        switch self {
+        case .idle: "idle"
+        case .wear: "wear"
+        }
+    }
 }
 
 /// When the turn-it-off tip shows: once idle drain passes this share of a day's.

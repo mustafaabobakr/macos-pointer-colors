@@ -25,7 +25,7 @@ struct DisplayColorsSection: View {
 }
 
 private struct DisplayColorRow: View {
-    let automation: Automation
+    @Bindable var automation: Automation
     let display: DisplayInfo
     let pairs: [PointerPair]
     let isCurrent: Bool
@@ -41,14 +41,9 @@ private struct DisplayColorRow: View {
                 Text("(current)").appFont(.caption, weight: .semibold).foregroundStyle(Color.accentColor)
             }
             Spacer(minLength: 8)
-            PairMenuButton(selection: selection, pairs: pairs,
+            PairMenuButton(selection: $automation[pairIDFor: display], pairs: pairs,
                            accessibilityTitle: String(localized: "Colors on \(display.name)"))
         }
         .featureSpot("clip-display-\(display.id)")
-    }
-
-    private var selection: Binding<String?> {
-        Binding(get: { automation.pairID(for: display) },
-                set: { automation.setPair($0, for: display) })
     }
 }

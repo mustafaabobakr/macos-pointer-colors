@@ -669,3 +669,15 @@ extension RGBA {
              alpha: alpha)
     }
 }
+
+extension PointerHighlight {
+    var rippleWavesValue: Double {
+        get { Double(rippleWaves) }
+        set { rippleWaves = Int(newValue.rounded()) }
+    }
+
+    var frostShardsValue: Double {
+        get { Double(frostShards) }
+        set { frostShards = Int(newValue.rounded()) }
+    }
+}

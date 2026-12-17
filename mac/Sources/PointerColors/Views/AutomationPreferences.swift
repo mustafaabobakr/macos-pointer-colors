@@ -92,17 +92,13 @@ private struct HoverPauseKeysRow: View {
                     caption: "Hold a chosen key to move across windows without changing focus. A held mouse button always pauses it.") {
             HStack(spacing: 4) {
                 ForEach(Self.keys, id: \.key.rawValue) { item in
-                    Toggle(isOn: isOn(item.key)) { Text(verbatim: item.symbol) }
+                    Toggle(isOn: $hoverFocus[pauses: item.key]) { Text(verbatim: item.symbol) }
                         .toggleStyle(KeyToggleStyle())
                         .accessibilityLabel(Text(item.name))
                 }
             }
         }
         .resettable($hoverFocus.pauseKeys, to: HoverFocus.defaultPauseKeys)
-    }
-
-    private func isOn(_ key: HoverPauseKeys) -> Binding<Bool> {
-        Binding(get: { hoverFocus.pauseKeys.contains(key) }, set: { hoverFocus.pauseKeys.set(key, $0) })
     }
 }
 

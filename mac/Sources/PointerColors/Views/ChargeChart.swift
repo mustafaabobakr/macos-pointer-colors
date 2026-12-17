@@ -17,7 +17,7 @@ struct ChargeChart: View {
             }
             .foregroundStyle(.secondary)
             Chart {
-                ForEach(Array(charges.enumerated()), id: \.offset) { index, charge in
+                ForEach(charges.enumerated(), id: \.element.id) { index, charge in
                     BarMark(x: .value("Charge", "\(index + 1)"), y: .value("Days", Charge.fullDays(of: [charge]) ?? 0))
                         .foregroundStyle(index == charges.count - 1 ? Color.accentColor.opacity(0.45) : Color.accentColor)
                         .cornerRadius(3)

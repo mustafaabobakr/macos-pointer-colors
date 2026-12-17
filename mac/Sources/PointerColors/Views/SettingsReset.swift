@@ -1,19 +1,30 @@
 import SwiftUI
 
-/// A setting's way back to its default: whether it has moved from it, and how to put it back.
-/// A row shows a reset button after its label while `isChanged` is true.
-struct SettingsReset {
-    let isChanged: Bool
-    let reset: () -> Void
+/// A setting's way back to its default, defunctionalized without closures so storing it in
+/// `EnvironmentValues` doesn't invalidate readers on every parent body pass.
+protocol SettingsResetHandler {
+    var isChanged: Bool { get }
+    func callAsFunction()
+}
+
+struct ValueSettingsReset<Value: Equatable>: SettingsResetHandler {
+    let binding: Binding<Value>
+    let defaultValue: Value
+
+    var isChanged: Bool { binding.wrappedValue != defaultValue }
+
+    func callAsFunction() {
+        binding.wrappedValue = defaultValue
+    }
 }
 
 private struct SettingsResetKey: EnvironmentKey {
-    static let defaultValue: SettingsReset? = nil
+    static let defaultValue: (any SettingsResetHandler)? = nil
 }
 
 extension EnvironmentValues {
     /// The reset of the setting the row inside is for.
-    var settingsReset: SettingsReset? {
+    var settingsReset: (any SettingsResetHandler)? {
         get { self[SettingsResetKey.self] }
         set { self[SettingsResetKey.self] = newValue }
     }
@@ -23,21 +34,19 @@ extension View {
     /// Gives the setting row inside a reset button after its label, shown while `value` differs
     /// from `defaultValue`, putting the default back when clicked.
     func resettable<Value: Equatable>(_ value: Binding<Value>, to defaultValue: Value) -> some View {
-        environment(\.settingsReset, SettingsReset(isChanged: value.wrappedValue != defaultValue) {
-            value.wrappedValue = defaultValue
-        })
+        environment(\.settingsReset, ValueSettingsReset(binding: value, defaultValue: defaultValue))
     }
 }
 
 /// The small reset button after a changed setting's label. Its tooltip names the setting.
 struct SettingsResetButton: View {
-    let reset: SettingsReset
+    let reset: any SettingsResetHandler
     /// The setting's label, for the tooltip and VoiceOver.
     let title: Text
     @Environment(\.appTextScale) private var scale
 
     var body: some View {
-        Button(action: reset.reset) {
+        Button { reset() } label: {
             Image(systemName: "arrow.counterclockwise.circle.fill")
                 .font(.system(size: 13 * scale))
                 .foregroundStyle(.secondary)

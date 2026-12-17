@@ -6,6 +6,7 @@ struct PreferencesView: View {
 
     @State private var router: PreferencesRouter
     @State private var query = ""
+    @State private var searchResults: [SettingsSearchResult] = []
     @State private var activeResult: Int?
     @State private var columns = NavigationSplitViewVisibility.all
     @FocusState private var searchFocused: Bool
@@ -42,10 +43,9 @@ struct PreferencesView: View {
     }
 
     private var splitView: some View {
-        let results = SettingsSearch.results(for: query)
-        return NavigationSplitView(columnVisibility: $columns) {
+        NavigationSplitView(columnVisibility: $columns) {
             // The field floats at the top, and the list scrolls on under its glass.
-            sidebar(results: results)
+            sidebar(results: searchResults)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     SidebarSearchField(text: $query, isFocused: $searchFocused)
                         .padding(.horizontal, 10 * scale)
@@ -62,13 +62,16 @@ struct PreferencesView: View {
         } detail: {
             detail
         }
-        .onChange(of: query) { activeResult = isSearching && !results.isEmpty ? 0 : nil }
+        .onChange(of: query) {
+            searchResults = SettingsSearch.results(for: query)
+            activeResult = isSearching && !searchResults.isEmpty ? 0 : nil
+        }
         .toolbar { navigationButtons }
         .background {
             PreferencesEvents(back: router.goBack, forward: router.goForward,
                               isSearchFocused: { searchFocused },
-                              moveResult: { moveResult(by: $0, in: results) },
-                              openResult: { openActive(in: results) })
+                              moveResult: { moveResult(by: $0, in: searchResults) },
+                              openResult: { openActive(in: searchResults) })
         }
     }
 
@@ -214,7 +217,7 @@ private struct GeneralPreferences: View {
             MouseReconnectCard(model: model)
             SettingsCard("Startup", anchor: "general.startup") {
                 SettingsToggle("Launch at login", symbol: "power", caption: "Start Pointer Colors when you log in.",
-                               isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+                               isOn: $model.editableLaunchAtLogin)
                 SettingsToggle("Re-apply my pair when the app starts", symbol: "arrow.clockwise",
                                caption: "Puts your colors and size back if something reset them.", isOn: $reapply)
                     .resettable($reapply, to: AppSettings.factory.reapplyAtLaunch)

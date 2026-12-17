@@ -12,7 +12,11 @@ struct MenuContentView: View {
         VStack(alignment: .leading, spacing: 14) {
             if model.needsFullDiskAccess { PermissionBanner(model: model) }
             if model.menuShowsCurrentPair {
-                MenuCard { header }.featureSpot("current-pair")
+                MenuCard {
+                    MenuHeaderSection(pair: model.selectedPair, pointerScale: model.scale, textScale: scale,
+                                      statusMessage: model.status.message, onCopyHex: model.copyHex(outline:))
+                }
+                .featureSpot("current-pair")
             }
             MenuCard("POINTER SIZE") { sizeRow }.featureSpot("pointer-size")
             MenuCard("PREVIEW") {
@@ -80,34 +84,6 @@ struct MenuContentView: View {
 
     private var scale: CGFloat { model.textScale }
 
-
-    private var header: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12).fill(Color(white: 0.96))
-                PointerGlyph(pair: model.selectedPair, lineWidth: 1.8)
-                    .frame(height: (16 + 12 * model.scale) * scale)
-            }
-            .frame(width: 104 * scale, height: 104 * scale)
-
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text(model.selectedPair.name).appFont(.title3, weight: .bold)
-                    if BuildInfo.current.isLocal { LocalBuildTag() }
-                }
-                HStack(spacing: 6) {
-                    HexButton(label: String(localized: "Outline"), color: model.selectedPair.outline) { model.copyHex(outline: true) }
-                    HexButton(label: String(localized: "Fill"), color: model.selectedPair.fill) { model.copyHex(outline: false) }
-                }
-                Text(model.status.message)
-                    .appFont(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                ContrastWarning(pair: model.selectedPair)
-            }
-        }
-    }
-
     private var sizeRow: some View {
         VStack(alignment: .leading, spacing: 4) {
             Group {
@@ -129,7 +105,7 @@ struct MenuContentView: View {
 
     private var sizeControls: some View {
         HStack(spacing: 10) {
-            StepSlider(value: Binding(get: { model.scale }, set: { model.setScale($0) }),
+            StepSlider(value: $model.editableScale,
                        range: SystemPointer.minimumScale...SystemPointer.maximumScale, nudge: 0.01,
                        icons: .pointerSize, title: Text("Pointer size"))
                 .featureSpot("clip-size-slider")
@@ -357,7 +333,7 @@ private struct DisplaySizeList: View {
 }
 
 private struct DisplaySizeRow: View {
-    let automation: Automation
+    @Bindable var automation: Automation
     let display: DisplayInfo
     let isCurrent: Bool
     let scale: CGFloat
@@ -374,8 +350,7 @@ private struct DisplaySizeRow: View {
                 }
             }
             HStack(spacing: 8) {
-                StepSlider(value: Binding(get: { automation.size(for: display) },
-                                          set: { automation.setSize($0, for: display) }),
+                StepSlider(value: $automation[sizeFor: display],
                            range: SystemPointer.minimumScale...SystemPointer.maximumScale, nudge: 0.01,
                            icons: .pointerSize, title: Text("Pointer size on \(display.name)"))
                 Text(String(format: "%.2f×", automation.size(for: display)))
@@ -388,6 +363,42 @@ private struct DisplaySizeRow: View {
                 .disabled(automation.size(for: display) == SystemPointer.minimumScale)
                 .help("Reset pointer size to default")
                 .accessibilityLabel("Reset pointer size to default")
+            }
+        }
+    }
+}
+
+/// Narrow-input header subview so unrelated popover state doesn't re-evaluate it.
+private struct MenuHeaderSection: View {
+    let pair: PointerPair
+    let pointerScale: Double
+    let textScale: CGFloat
+    let statusMessage: String
+    let onCopyHex: (Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12).fill(Color(white: 0.96))
+                PointerGlyph(pair: pair, lineWidth: 1.8)
+                    .frame(height: (16 + 12 * pointerScale) * textScale)
+            }
+            .frame(width: 104 * textScale, height: 104 * textScale)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(pair.name).appFont(.title3, weight: .bold)
+                    if BuildInfo.current.isLocal { LocalBuildTag() }
+                }
+                HStack(spacing: 6) {
+                    HexButton(label: String(localized: "Outline"), color: pair.outline) { onCopyHex(true) }
+                    HexButton(label: String(localized: "Fill"), color: pair.fill) { onCopyHex(false) }
+                }
+                Text(statusMessage)
+                    .appFont(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ContrastWarning(pair: pair)
             }
         }
     }

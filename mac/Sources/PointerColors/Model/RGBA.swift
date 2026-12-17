@@ -36,7 +36,10 @@ struct RGBA: Codable, Hashable {
         return channels.map { String(format: "%02X", $0) }.joined()
     }
 
-    var color: Color { Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha) }
+    var color: Color {
+        get { Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha) }
+        set { self = RGBA(newValue) }
+    }
 
     /// The dictionary `com.apple.universalaccess` uses for `cursorOutline` / `cursorFill`.
     var preferenceValue: [String: Double] {

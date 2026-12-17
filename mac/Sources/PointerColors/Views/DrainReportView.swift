@@ -30,7 +30,7 @@ struct DrainReportView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             let tips = report.tips(idleShare: idleTip.share, trend: mouse.trend, wearShare: battery.wearShare)
-            ForEach(Array(tips.enumerated()), id: \.offset) { tip($0.element, report: report) }
+            ForEach(tips) { tip($0, report: report) }
             if tips.isEmpty { tipRow(String(localized: "Most of the drain is from use, so there's nothing to change."), symbol: "checkmark.circle") }
             Text("Worked out each midnight from \(report.steps) measured drops of 1%, with your use over the last \(useDays) days. It settles as more come in.")
                 .appFont(.caption)

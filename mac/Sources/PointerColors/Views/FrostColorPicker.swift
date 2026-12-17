@@ -17,7 +17,7 @@ struct FrostColorPicker: View {
         .resettable($source, to: defaultSource)
         Reveal(isShown: source == .custom) {
             SettingsRow("Custom color", symbol: "eyedropper") {
-                ColorPicker("Custom color", selection: Binding(get: { color.color }, set: { color = RGBA($0) }),
+                ColorPicker("Custom color", selection: $color.color,
                             supportsOpacity: false)
                     .labelsHidden()
             }

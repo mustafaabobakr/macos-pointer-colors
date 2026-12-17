@@ -159,13 +159,9 @@ private struct RingStyleRows: View {
 private struct RippleStyleRows: View {
     @Bindable var highlight: PointerHighlight
 
-    private var waves: Binding<Double> {
-        Binding(get: { Double(highlight.rippleWaves) }, set: { highlight.rippleWaves = Int($0.rounded()) })
-    }
-
     var body: some View {
         let range = PointerHighlight.rippleWavesRange
-        ValueSlider(title: String(localized: "Waves"), symbol: "dot.radiowaves.right", value: waves,
+        ValueSlider(title: String(localized: "Waves"), symbol: "dot.radiowaves.right", value: $highlight.rippleWavesValue,
                     range: Double(range.lowerBound)...Double(range.upperBound), format: "%.0f", step: 1, ends: .count)
         .resettable($highlight.rippleWaves, to: PointerHighlight.factory.rippleWaves)
         ValueSlider(title: String(localized: "Gap between waves"), symbol: "arrow.left.and.right", value: $highlight.rippleSpacing,
@@ -184,16 +180,12 @@ private struct RippleStyleRows: View {
 private struct FrostStyleRows: View {
     @Bindable var highlight: PointerHighlight
 
-    private var shards: Binding<Double> {
-        Binding(get: { Double(highlight.frostShards) }, set: { highlight.frostShards = Int($0.rounded()) })
-    }
-
     var body: some View {
         let range = PointerHighlight.frostShardsRange
         SettingsToggle("Flash", symbol: "sparkle", caption: "A bright white flash under the pointer as the click lands.",
                        isOn: $highlight.frostFlash)
         .resettable($highlight.frostFlash, to: PointerHighlight.factory.frostFlash)
-        ValueSlider(title: String(localized: "Shards"), symbol: "rhombus", value: shards,
+        ValueSlider(title: String(localized: "Shards"), symbol: "rhombus", value: $highlight.frostShardsValue,
                     range: Double(range.lowerBound)...Double(range.upperBound), format: "%.0f", step: 1, ends: .count)
         .resettable($highlight.frostShards, to: PointerHighlight.factory.frostShards)
         // Last, since its custom color row comes and goes.

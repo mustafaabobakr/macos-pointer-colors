@@ -49,7 +49,7 @@ struct AppColorsSection: View {
 }
 
 private struct AppColorRow: View {
-    let automation: Automation
+    @Bindable var automation: Automation
     let bundleID: String
     let pairs: [PointerPair]
     @Environment(\.appTextScale) private var scale
@@ -67,7 +67,7 @@ private struct AppColorRow: View {
             }
             Text(appName).lineLimit(1)
             Spacer()
-            PairMenuButton(selection: selection, pairs: pairs,
+            PairMenuButton(selection: $automation[pairIDForApp: bundleID], pairs: pairs,
                            accessibilityTitle: String(localized: "Pair for \(appName)"), allowsNone: false)
             Button { automation.setPair(nil, forApp: bundleID) } label: {
                 Image(systemName: "minus.circle.fill")
@@ -77,10 +77,5 @@ private struct AppColorRow: View {
             .help("Remove \(appName)")
             .accessibilityLabel("Remove \(appName)")
         }
-    }
-
-    private var selection: Binding<String?> {
-        Binding(get: { automation.pairID(forApp: bundleID) },
-                set: { if let id = $0 { automation.setPair(id, forApp: bundleID) } })
     }
 }

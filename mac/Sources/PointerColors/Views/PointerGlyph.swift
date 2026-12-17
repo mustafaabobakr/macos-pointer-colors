@@ -31,17 +31,37 @@ struct PointerGlyph: View {
 }
 
 enum MenuBarIcon {
+    private struct CacheKey: Hashable {
+        let outline: RGBA
+        let fill: RGBA
+        let colored: Bool
+        let scale: CGFloat
+    }
+
+    @MainActor private static var cache: [CacheKey: NSImage] = [:]
+
     /// A small pointer for the menu bar: in the pair's colors, or a template image that follows the menu bar.
     @MainActor
     static func image(for pair: PointerPair, colored: Bool) -> NSImage {
-        let glyph = colored
-            ? AnyView(PointerGlyph(pair: pair, lineWidth: 1.4))
-            : AnyView(PointerShape().fill(Color.black))
-        let renderer = ImageRenderer(content: glyph.frame(width: 13, height: 16).padding(1))
-        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        let key = CacheKey(outline: pair.outline, fill: pair.fill, colored: colored, scale: scale)
+        if let cached = cache[key] { return cached }
+        let renderer = ImageRenderer(content: iconView(for: pair, colored: colored).frame(width: 13, height: 16).padding(1))
+        renderer.scale = scale
         let image = renderer.nsImage ?? NSImage(systemSymbolName: "cursorarrow", accessibilityDescription: nil)!
         image.isTemplate = !colored
         image.accessibilityDescription = "Pointer Colors"
+        if cache.count >= 32 { cache.removeAll() }
+        cache[key] = image
         return image
+    }
+
+    @ViewBuilder
+    private static func iconView(for pair: PointerPair, colored: Bool) -> some View {
+        if colored {
+            PointerGlyph(pair: pair, lineWidth: 1.4)
+        } else {
+            PointerShape().fill(Color.black)
+        }
     }
 }

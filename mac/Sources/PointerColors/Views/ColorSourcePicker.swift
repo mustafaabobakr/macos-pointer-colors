@@ -18,7 +18,7 @@ struct ColorSourcePicker: View {
         .resettable($usesPair, to: defaultUsesPair)
         Reveal(isShown: !usesPair) {
             SettingsRow("Custom color", symbol: "eyedropper") {
-                ColorPicker("Custom color", selection: Binding(get: { color.color }, set: { color = RGBA($0) }),
+                ColorPicker("Custom color", selection: $color.color,
                             supportsOpacity: false)
                     .labelsHidden()
             }

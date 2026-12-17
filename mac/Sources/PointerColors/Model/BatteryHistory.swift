@@ -195,7 +195,9 @@ struct MouseHistory: Codable, Equatable, Identifiable {
 }
 
 /// A charge, from its top to its latest (or, once it's over, its last) reading.
-struct Charge: Equatable {
+struct Charge: Equatable, Identifiable {
+    /// Stable identity derived from when the charge began.
+    var id: Date { pluggedIn ?? points.first?.date ?? .distantPast }
     /// When it was plugged in, for a charge the log saw charging.
     var pluggedIn: Date?
     /// Its top, every level it drained to, and where it stood when it ended.

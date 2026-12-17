@@ -62,8 +62,7 @@ private struct SmartZoomSection: View {
             }
             Reveal(isShown: zoom.isOn && zoom.style == .lens && zoom.lensBorder == .custom) {
                 SettingsRow("Border color", symbol: "eyedropper") {
-                    ColorPicker("Border color", selection: Binding(get: { zoom.lensBorderColor.color },
-                                                                   set: { zoom.lensBorderColor = RGBA($0) }),
+                    ColorPicker("Border color", selection: $zoom.lensBorderColor.color,
                                 supportsOpacity: false)
                         .labelsHidden()
                 }
