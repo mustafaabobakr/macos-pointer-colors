@@ -54,8 +54,9 @@ struct SystemPointer {
     nonisolated(unsafe) private static var pressedFrom: Double?
     /// Active scale above `systemMaximumScale`, kept live when `universalAccessd` reloads prefs.
     nonisolated(unsafe) private static var oversizedScale: Double?
-    /// Short-lived watcher that immediately restores `oversizedScale` if `universalAccessd` clamps it.
+    /// Short-lived watcher on a dedicated queue so main-thread layout never starves it.
     nonisolated(unsafe) private static var oversizedWatcher: DispatchSourceTimer?
+    private static let oversizedQueue = DispatchQueue(label: "com.pointercolors.oversized-scale", qos: .userInteractive)
 
     // MARK: Colors
 
@@ -142,32 +143,38 @@ struct SystemPointer {
     }
 
     /// `universalAccessd` reloads `mouseDriverCursorSize` asynchronously after a settings notification
-    /// (often twice: at ~215 ms and ~400 ms), clamping WindowServer back to ≤ 4×. Polls every 2 ms for
-    /// 800 ms and restores `target` before the next display refresh, then stops completely (0% idle CPU).
+    /// (often twice: at ~215 ms and ~400 ms), clamping WindowServer back to ≤ 4×. Polls every 2 ms on
+    /// a dedicated queue for 800 ms so main-thread work never starves it, then stops completely (0% idle CPU).
     private func reapplyOversizedScale(_ target: Double) {
-        Self.stopOversizedWatcher()
-        Self.oversizedScale = target
         let access = universalAccess
-        let deadline = ProcessInfo.processInfo.systemUptime + 0.8
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + .milliseconds(2), repeating: .milliseconds(2), leeway: .nanoseconds(0))
-        timer.setEventHandler {
-            guard Self.oversizedScale == target, ProcessInfo.processInfo.systemUptime <= deadline else {
-                Self.stopOversizedWatcher()
-                return
+        Self.oversizedQueue.async {
+            Self.oversizedWatcher?.cancel()
+            Self.oversizedScale = target
+            let deadline = ProcessInfo.processInfo.systemUptime + 0.8
+            let timer = DispatchSource.makeTimerSource(queue: Self.oversizedQueue)
+            timer.schedule(deadline: .now() + .milliseconds(2), repeating: .milliseconds(2), leeway: .nanoseconds(0))
+            timer.setEventHandler {
+                guard Self.oversizedScale == target, ProcessInfo.processInfo.systemUptime <= deadline else {
+                    Self.oversizedWatcher?.cancel()
+                    Self.oversizedWatcher = nil
+                    return
+                }
+                guard Self.pressedFrom == nil else { return }
+                if let shown = access.shownCursorScale(), abs(shown - target) > 0.01 {
+                    _ = access.showCursorScale(target)
+                }
             }
-            guard Self.pressedFrom == nil else { return }
-            if let shown = access.shownCursorScale(), abs(shown - target) > 0.01 {
-                _ = access.showCursorScale(target)
-            }
+            Self.oversizedWatcher = timer
+            timer.resume()
         }
-        Self.oversizedWatcher = timer
-        timer.resume()
     }
 
     private static func stopOversizedWatcher() {
-        oversizedWatcher?.cancel()
-        oversizedWatcher = nil
+        oversizedScale = nil
+        oversizedQueue.async {
+            oversizedWatcher?.cancel()
+            oversizedWatcher = nil
+        }
     }
 
     /// The size a render would have set, kept with the colors it shows.
