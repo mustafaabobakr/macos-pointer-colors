@@ -141,16 +141,16 @@ struct SystemPointer {
         }
     }
 
-    /// `universalAccessd` reloads `mouseDriverCursorSize` asynchronously after a settings notification,
-    /// clamping WindowServer back to ≤ 4×. Polls at ~120 Hz for 400 ms and restores `target` on the
-    /// same frame it drops, then stops completely (0% idle CPU).
+    /// `universalAccessd` reloads `mouseDriverCursorSize` asynchronously after a settings notification
+    /// (often twice: at ~215 ms and ~400 ms), clamping WindowServer back to ≤ 4×. Polls every 2 ms for
+    /// 800 ms and restores `target` before the next display refresh, then stops completely (0% idle CPU).
     private func reapplyOversizedScale(_ target: Double) {
         Self.stopOversizedWatcher()
         Self.oversizedScale = target
         let access = universalAccess
-        let deadline = ProcessInfo.processInfo.systemUptime + 0.4
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.8
         let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + .milliseconds(8), repeating: .milliseconds(8), leeway: .milliseconds(2))
+        timer.schedule(deadline: .now() + .milliseconds(2), repeating: .milliseconds(2), leeway: .nanoseconds(0))
         timer.setEventHandler {
             guard Self.oversizedScale == target, ProcessInfo.processInfo.systemUptime <= deadline else {
                 Self.stopOversizedWatcher()
