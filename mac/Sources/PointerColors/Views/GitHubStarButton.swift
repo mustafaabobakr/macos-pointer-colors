@@ -103,7 +103,7 @@ private enum GitHubMark {
 /// The repository's star count from GitHub, kept for an hour so Preferences doesn't ask on every visit.
 @MainActor
 enum GitHubStars {
-    static let defaultsKey = "githubStars"
+    nonisolated static let defaultsKey = "githubStars"
     private static let api = URL(string: "https://api.github.com/repos/mustafaabobakr/macos-pointer-colors")!
     private static let freshFor: TimeInterval = 3600
 

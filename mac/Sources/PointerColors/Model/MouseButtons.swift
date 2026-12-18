@@ -63,9 +63,9 @@ final class MouseButtons {
     @ObservationIgnored var swipesPaused: () -> Bool = { false }
     @ObservationIgnored private var debouncers: [Int64: ClickDebouncer] = [:]
 
-    init(defaults: UserDefaults = .standard, tap: MouseEventTap = .shared) {
+    init(defaults: UserDefaults = .standard, tap: MouseEventTap? = nil) {
         self.defaults = defaults
-        self.tap = tap
+        self.tap = tap ?? .shared
         sideButtonsNavigate = defaults.bool(forKey: Key.sideButtons)
         swipesNavigate = Self.storedSwipesNavigate(in: defaults)
         swipeDistance = Self.snappedDistance(defaults.object(forKey: Key.swipeDistance) as? Double ?? Self.defaultSwipeDistance)

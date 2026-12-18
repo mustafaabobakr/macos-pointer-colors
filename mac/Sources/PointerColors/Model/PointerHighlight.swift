@@ -305,9 +305,9 @@ final class PointerHighlight {
     /// At most the clip's own speed.
     static let bokehSpeedRange = 0.25...1.0
     /// Bokeh starts a little under twice as slow as its clip, which reads better as a pointer effect.
-    static let defaultBokehSpeed = 0.55
+    nonisolated static let defaultBokehSpeed = 0.55
     /// Frost starts slower than the other styles, so its shards have time to drift.
-    static let defaultFrostDuration = 0.95
+    nonisolated static let defaultFrostDuration = 0.95
     static let bokehBlurRange = 0.0...2.0
     static let pulseOutlineWidthRange = 0.5...4.0
     static let trailFadeRange = 0.3...3.0

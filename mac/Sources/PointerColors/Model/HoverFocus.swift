@@ -33,9 +33,9 @@ final class HoverFocus {
         set { pauseKeys.set(key, newValue) }
     }
 
-    init(defaults: UserDefaults = .standard, tap: MouseEventTap = .shared) {
+    init(defaults: UserDefaults = .standard, tap: MouseEventTap? = nil) {
         self.defaults = defaults
-        self.tap = tap
+        self.tap = tap ?? .shared
         isOn = defaults.bool(forKey: Key.on)
         delay = Self.snapped((defaults.object(forKey: Key.delay) as? Double) ?? Self.defaultDelay)
         pauseKeys = (defaults.object(forKey: Key.pauseKeys) as? Int).map(HoverPauseKeys.init(saved:)) ?? Self.defaultPauseKeys
