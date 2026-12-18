@@ -250,16 +250,24 @@ final class ScreenZoom {
     /// zoom at the pointer. They're left out of the capture, so above it is the only place they show.
     static let level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue - 1)
 
-    private func show(on screen: NSScreen) {
-        screenFrame = screen.frame
-        let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    /// Creates the borderless overlay panel with window transitions disabled so ordering out at
+    /// 1× doesn't play macOS's default NSPanel shrink-and-fade ghost animation over the desktop.
+    static func makePanel(frame: CGRect, sharingType: NSWindow.SharingType) -> NSPanel {
+        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
+        panel.animationBehavior = .none
         panel.ignoresMouseEvents = true
         panel.sharingType = sharingType
-        panel.level = Self.level
+        panel.level = level
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        return panel
+    }
+
+    private func show(on screen: NSScreen) {
+        screenFrame = screen.frame
+        let panel = Self.makePanel(frame: screen.frame, sharingType: sharingType)
         let view = NSView(frame: CGRect(origin: .zero, size: screen.frame.size))
         view.wantsLayer = true
         view.layer?.addSublayer(imageLayer)

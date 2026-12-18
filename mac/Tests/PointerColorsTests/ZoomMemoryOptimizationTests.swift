@@ -1,3 +1,4 @@
+import AppKit
 import CoreVideo
 import Foundation
 import IOSurface
@@ -154,5 +155,13 @@ struct ZoomMemoryOptimizationTests {
         let offset = 32 * IOSurfaceGetBytesPerRow(dst) + 32 * 4
         let got = Array(UnsafeBufferPointer(start: base + offset, count: 4))
         #expect(got == bgra)
+    }
+
+    @MainActor
+    @Test func `ScreenZoom panel disables automatic window animations so orderOut has no shrink-fade ghost`() {
+        let panel = ScreenZoom.makePanel(frame: CGRect(x: 0, y: 0, width: 800, height: 600), sharingType: .readOnly)
+        #expect(panel.animationBehavior == .none)
+        #expect(!panel.hasShadow)
+        #expect(panel.ignoresMouseEvents)
     }
 }
