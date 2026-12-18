@@ -52,8 +52,10 @@ struct SystemPointer {
     nonisolated(unsafe) private static var rendered: (outline: RGBA, fill: RGBA, scale: Double?)?
     /// The size under a press: while a press has the pointer shrunk, it's the size reported and saved.
     nonisolated(unsafe) private static var pressedFrom: Double?
-    /// Active scale above `systemMaximumScale`, re-applied after color notifications that reset to 4×.
+    /// Active scale above `systemMaximumScale`, kept live when `universalAccessd` reloads prefs.
     nonisolated(unsafe) private static var oversizedScale: Double?
+    /// Short-lived watcher that immediately restores `oversizedScale` if `universalAccessd` clamps it.
+    nonisolated(unsafe) private static var oversizedWatcher: DispatchSourceTimer?
 
     // MARK: Colors
 
@@ -68,6 +70,7 @@ struct SystemPointer {
     func apply(_ pair: PointerPair) throws {
         guard !isReadOnly else { Self.rendered = (pair.outline, pair.fill, Self.rendered?.scale); return }
         let oversized = Self.oversizedScale ?? (currentScale() > Self.systemMaximumScale ? currentScale() : nil)
+        if oversized != nil { set(Self.scaleKey, Self.systemMaximumScale as CFNumber) }
         set(Self.outlineKey, pair.outline.preferenceValue as CFDictionary)
         set(Self.fillKey, pair.fill.preferenceValue as CFDictionary)
         if !synchronize() {
@@ -104,6 +107,7 @@ struct SystemPointer {
         let value = scale.clamped(to: Self.minimumScale...Self.maximumScale)
         guard !isReadOnly else { return renderScale(value) }
         if value > Self.systemMaximumScale { return try setOversizedScale(value) }
+        Self.stopOversizedWatcher()
         Self.oversizedScale = nil
         let previous = currentScale()
         guard universalAccess.setCursorScale(value) else { throw SystemPointerError.sizeAPIUnavailable }
@@ -119,24 +123,51 @@ struct SystemPointer {
         throw SystemPointerError.permissionDenied
     }
 
-    /// Applies a scale above UniversalAccess's 4× ceiling directly through WindowServer.
+    /// Applies a scale above UniversalAccess's 4× ceiling directly through WindowServer,
+    /// writes 4× to preferences so `universalAccessd` never flashes back to an older screen's smaller size,
+    /// and watches briefly to immediately override any in-flight `universalAccessd` reload.
     private func setOversizedScale(_ value: Double) throws {
         guard universalAccess.showCursorScale(value) else { throw SystemPointerError.sizeAPIUnavailable }
         Self.oversizedScale = value
         if Self.pressedFrom != nil { Self.pressedFrom = value }
+        persistCeilingScale()
+        reapplyOversizedScale(value)
     }
 
-    /// `universalAccessd` reloads `mouseDriverCursorSize` asynchronously after a color notification,
-    /// clamping WindowServer back to ≤ 4×. Re-apply the oversized scale once it settles.
+    private func persistCeilingScale() {
+        set(Self.scaleKey, Self.systemMaximumScale as CFNumber)
+        if !synchronize() {
+            _ = DefaultsTool.write(Self.scaleKey as String, number: Self.systemMaximumScale)
+        }
+    }
+
+    /// `universalAccessd` reloads `mouseDriverCursorSize` asynchronously after a settings notification,
+    /// clamping WindowServer back to ≤ 4×. Polls at ~120 Hz for 400 ms and restores `target` on the
+    /// same frame it drops, then stops completely (0% idle CPU).
     private func reapplyOversizedScale(_ target: Double) {
+        Self.stopOversizedWatcher()
         Self.oversizedScale = target
         let access = universalAccess
-        for delay in [0.15, 0.4] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                guard Self.oversizedScale == target, Self.pressedFrom == nil else { return }
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.4
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + .milliseconds(8), repeating: .milliseconds(8), leeway: .milliseconds(2))
+        timer.setEventHandler {
+            guard Self.oversizedScale == target, ProcessInfo.processInfo.systemUptime <= deadline else {
+                Self.stopOversizedWatcher()
+                return
+            }
+            guard Self.pressedFrom == nil else { return }
+            if let shown = access.shownCursorScale(), abs(shown - target) > 0.01 {
                 _ = access.showCursorScale(target)
             }
         }
+        Self.oversizedWatcher = timer
+        timer.resume()
+    }
+
+    private static func stopOversizedWatcher() {
+        oversizedWatcher?.cancel()
+        oversizedWatcher = nil
     }
 
     /// The size a render would have set, kept with the colors it shows.
