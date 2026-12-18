@@ -3,6 +3,13 @@
 What changed in each release of the Pointer Colors Mac app. Downloads are on the
 [releases page](https://github.com/mustafaabobakr/macos-pointer-colors/releases).
 
+## 0.11.0 — 2026-12-18
+
+- **Pointer size up to 10×.** The pointer size slider and size-step shortcuts now go up to 10× (past macOS System Settings' 4× limit), keeping the larger cursor live through UniversalAccess updates and click-shrink animations.
+- **Much lower CPU and memory usage.** Idle and moving-pointer CPU dropped to 0.0% by stopping idle overlay timers, deduplicating event-tap moves, and skipping unchanged Core Animation commits. Post-zoom idle memory dropped from ~903 MB to ~20 MB (and peak 4K MetalFX zoom from ~1.45 GB to ~120 MB) by releasing MetalFX scalers and display drawables when zoom ends.
+- **Clean, smooth Smart zoom-out.** Disabled macOS's default `NSPanel` order-out animation so zooming out no longer leaves a brief double-image ghost over the desktop, switched zoom-out to cubic ease-out, and tapered sharpening cleanly to 1×.
+- **Snappier Preferences.** Cached pair library sections and menu bar icons, replaced dynamic closure bindings with KeyPath bindings, and resolved Swift 6 concurrency warnings.
+
 ## 0.10.0 — 2026-11-28
 
 - **Clicks land on what Smart zoom shows.** With **Stay where you zoomed**, moving the pointer away from where you zoomed in made clicks land on what was really under the arrow, not on what the zoom showed there, sometimes hundreds of points away. Clicks, drags, hovers and scrolls now go to what the zoom shows under the arrow, while the ring, pulses, laser, trail and battery label stay at the arrow. This uses Accessibility, listed in **Preferences › General › Permissions**.
