@@ -3,6 +3,10 @@
 What changed in each release of the Pointer Colors Mac app. Downloads are on the
 [releases page](https://github.com/mustafaabobakr/macos-pointer-colors/releases).
 
+## 0.11.1 — 2026-12-18
+
+- **Reliable > 4× pointer sizes across displays.** Moved the oversized cursor-scale watcher off the main thread onto a dedicated high-priority queue so main-thread UI work can never starve it when switching between displays with different pointer sizes.
+
 ## 0.11.0 — 2026-12-18
 
 - **Pointer size up to 10×.** The pointer size slider and size-step shortcuts now go up to 10× (past macOS System Settings' 4× limit), keeping the larger cursor live through UniversalAccess updates and click-shrink animations.
