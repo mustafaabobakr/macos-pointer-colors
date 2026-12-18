@@ -22,10 +22,11 @@ import Testing
         #expect(settings.sizeShortcutStep == SizeStep.range.lowerBound)
     }
 
-    @Test(arguments: [(1.0, 0.25, true, 1.25), (1.0, 0.25, false, 1.0), (3.9, 0.5, true, 4.0),
-                      (2.0, 0.1, false, 1.9), (2.0, 1.0, true, 3.0)])
+    @Test(arguments: [(1.0, 0.25, true, 1.25), (1.0, 0.25, false, 1.0), (9.9, 0.5, true, 10.0),
+                      (2.0, 0.1, false, 1.9), (6.0, 1.0, true, 7.0)])
     func sizeStepMovesWithinThePointerLimits(scale: Double, step: Double, bigger: Bool, expected: Double) {
-        let next = SizeStep.next(from: scale, step: step, bigger: bigger, limits: 1...4)
+        let next = SizeStep.next(from: scale, step: step, bigger: bigger,
+                                 limits: SystemPointer.minimumScale...SystemPointer.maximumScale)
         #expect(abs(next - expected) < 0.000_1)
     }
 

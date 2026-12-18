@@ -131,7 +131,8 @@ private struct MenuSizeSection: View {
                 .featureSpot("clip-size-slider")
             Text(String(format: "%.2f×", model.scale))
                 .appFont(.caption, monospacedDigits: true)
-                .frame(width: 40 * scale, alignment: .trailing)
+                .lineLimit(1)
+                .frame(width: 48 * scale, alignment: .trailing)
             Button { model.resetScale() } label: {
                 Image(systemName: "arrow.counterclockwise")
             }
@@ -392,7 +393,8 @@ private struct DisplaySizeRow: View {
                            icons: .pointerSize, title: Text("Pointer size on \(display.name)"))
                 Text(String(format: "%.2f×", automation.size(for: display)))
                     .appFont(.caption, monospacedDigits: true)
-                    .frame(width: 40 * scale, alignment: .trailing)
+                    .lineLimit(1)
+                    .frame(width: 48 * scale, alignment: .trailing)
                 Button { automation.setSize(SystemPointer.minimumScale, for: display) } label: {
                     Image(systemName: "arrow.counterclockwise")
                 }

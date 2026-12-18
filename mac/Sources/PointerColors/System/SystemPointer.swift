@@ -34,7 +34,10 @@ enum SystemPointerError: LocalizedError, Equatable {
 /// System Settings itself makes. It is private API, so it is looked up at runtime and may disappear.
 struct SystemPointer {
     static let minimumScale = 1.0
-    static let maximumScale = 4.0
+    /// System Settings / UniversalAccess caps `UACursorSetScale` at 4×.
+    static let systemMaximumScale = 4.0
+    /// WindowServer (`CGSSetCursorScale`) accepts up to 10× before clamping.
+    static let maximumScale = 10.0
 
     private static let domain = "com.apple.universalaccess" as CFString
     private static let outlineKey = "cursorOutline" as CFString
@@ -49,6 +52,8 @@ struct SystemPointer {
     nonisolated(unsafe) private static var rendered: (outline: RGBA, fill: RGBA, scale: Double?)?
     /// The size under a press: while a press has the pointer shrunk, it's the size reported and saved.
     nonisolated(unsafe) private static var pressedFrom: Double?
+    /// Active scale above `systemMaximumScale`, re-applied after color notifications that reset to 4×.
+    nonisolated(unsafe) private static var oversizedScale: Double?
 
     // MARK: Colors
 
@@ -62,6 +67,7 @@ struct SystemPointer {
     /// Writes both colors directly, or through `defaults` when macOS refuses the direct write.
     func apply(_ pair: PointerPair) throws {
         guard !isReadOnly else { Self.rendered = (pair.outline, pair.fill, Self.rendered?.scale); return }
+        let oversized = Self.oversizedScale ?? (currentScale() > Self.systemMaximumScale ? currentScale() : nil)
         set(Self.outlineKey, pair.outline.preferenceValue as CFDictionary)
         set(Self.fillKey, pair.fill.preferenceValue as CFDictionary)
         if !synchronize() {
@@ -70,6 +76,7 @@ struct SystemPointer {
             guard written else { throw SystemPointerError.permissionDenied }
         }
         universalAccess.postMouseSettingsChanged()
+        if let oversized { reapplyOversizedScale(oversized) }
     }
 
     /// True when pointer settings can be changed, directly or through `defaults`.
@@ -86,15 +93,18 @@ struct SystemPointer {
     func currentScale() -> Double {
         if let pressedFrom = Self.pressedFrom { return pressedFrom }
         if isReadOnly, let scale = Self.rendered?.scale { return scale }
+        if let scale = universalAccess.shownCursorScale() { return scale }
         if let scale = universalAccess.cursorScale() { return scale }
         return (copy(Self.scaleKey) as? NSNumber)?.doubleValue ?? Self.minimumScale
     }
 
-    /// Changes the size live and saves it. `UACursorSetScale` alone only updates this process, so
-    /// the size is also saved directly or, when that's refused, through `defaults`.
+    /// Changes the size live and saves it. Sizes up to 4× go through `UACursorSetScale` and
+    /// `com.apple.universalaccess`; sizes above 4× go straight to WindowServer (`CGSSetCursorScale`).
     func setScale(_ scale: Double) throws {
         let value = scale.clamped(to: Self.minimumScale...Self.maximumScale)
         guard !isReadOnly else { return renderScale(value) }
+        if value > Self.systemMaximumScale { return try setOversizedScale(value) }
+        Self.oversizedScale = nil
         let previous = currentScale()
         guard universalAccess.setCursorScale(value) else { throw SystemPointerError.sizeAPIUnavailable }
         if Self.pressedFrom != nil { Self.pressedFrom = value }
@@ -107,6 +117,26 @@ struct SystemPointer {
         _ = universalAccess.setCursorScale(previous)
         set(Self.scaleKey, previous as CFNumber)
         throw SystemPointerError.permissionDenied
+    }
+
+    /// Applies a scale above UniversalAccess's 4× ceiling directly through WindowServer.
+    private func setOversizedScale(_ value: Double) throws {
+        guard universalAccess.showCursorScale(value) else { throw SystemPointerError.sizeAPIUnavailable }
+        Self.oversizedScale = value
+        if Self.pressedFrom != nil { Self.pressedFrom = value }
+    }
+
+    /// `universalAccessd` reloads `mouseDriverCursorSize` asynchronously after a color notification,
+    /// clamping WindowServer back to ≤ 4×. Re-apply the oversized scale once it settles.
+    private func reapplyOversizedScale(_ target: Double) {
+        Self.oversizedScale = target
+        let access = universalAccess
+        for delay in [0.15, 0.4] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard Self.oversizedScale == target, Self.pressedFrom == nil else { return }
+                _ = access.showCursorScale(target)
+            }
+        }
     }
 
     /// The size a render would have set, kept with the colors it shows.

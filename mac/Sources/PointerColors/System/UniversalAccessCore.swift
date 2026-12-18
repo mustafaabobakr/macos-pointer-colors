@@ -11,6 +11,7 @@ final class UniversalAccessCore {
     private typealias GetBool = @convention(c) () -> Bool
     private typealias SetBool = @convention(c) (Bool) -> Void
     private typealias MainConnection = @convention(c) () -> Int32
+    private typealias ReadShownScale = @convention(c) (Int32, UnsafeMutablePointer<Float>) -> Int32
     private typealias ShowScale = @convention(c) (Int32, Float) -> Int32
 
     private static let libraryPath = "/System/Library/PrivateFrameworks/UniversalAccess.framework/Versions/A/Frameworks/UniversalAccessCore.framework/Versions/A/UniversalAccessCore"
@@ -21,6 +22,7 @@ final class UniversalAccessCore {
     private let getShakeToFind: GetBool?
     private let setShakeToFind: SetBool?
     private let mainConnection: MainConnection?
+    private let readShownScale: ReadShownScale?
     private let showScale: ShowScale?
     private let mouseSettingsNotification: CFString
 
@@ -28,6 +30,7 @@ final class UniversalAccessCore {
         let handle = dlopen(Self.libraryPath, RTLD_NOW)
         let graphics = dlopen(nil, RTLD_NOW)
         mainConnection = Self.symbol(graphics, "CGSMainConnectionID").map { unsafeBitCast($0, to: MainConnection.self) }
+        readShownScale = Self.symbol(graphics, "CGSGetCursorScale").map { unsafeBitCast($0, to: ReadShownScale.self) }
         showScale = Self.symbol(graphics, "CGSSetCursorScale").map { unsafeBitCast($0, to: ShowScale.self) }
         getScale = Self.symbol(handle, "UACursorGetScale").map { unsafeBitCast($0, to: GetScale.self) }
         setScale = Self.symbol(handle, "UACursorSetScale").map { unsafeBitCast($0, to: SetScale.self) }
@@ -52,6 +55,14 @@ final class UniversalAccessCore {
         guard let setScale else { return false }
         setScale(scale)
         return true
+    }
+
+    /// Reads the live WindowServer cursor scale, including values above UniversalAccess's 4× cap.
+    func shownCursorScale() -> Double? {
+        guard let mainConnection, let readShownScale else { return nil }
+        var scale: Float = 0
+        guard readShownScale(mainConnection(), &scale) == 0, scale > 0 else { return nil }
+        return Double(scale)
     }
 
     /// Redraws the pointer at `scale` and nothing else. `UACursorSetScale` also saves the size and
