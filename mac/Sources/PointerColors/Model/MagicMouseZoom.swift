@@ -137,7 +137,7 @@ final class MagicMouseZoom {
     nonisolated static let defaultShowsInScreenShare = true
     nonisolated static let defaultHoldsForLaser = true
     nonisolated static let amountRange = 1.5...5.0
-    nonisolated static let amountStep = 0.25
+    nonisolated static let amountStep = 0.1
     nonisolated static let defaultAmount = 2.0
     nonisolated static let lensSizeRange = 150.0...2000.0
     nonisolated static let lensSizeStep = 10.0
@@ -151,7 +151,7 @@ final class MagicMouseZoom {
     nonisolated static let defaultLensViewSpot = 0.3
     nonisolated static let animationLengthRange = 0.0...0.6
     nonisolated static let animationLengthStep = 0.05
-    nonisolated static let defaultAnimationLength = 0.25
+    nonisolated static let defaultAnimationLength = 0.35
     nonisolated static let tapWindowRange = 0.15...1.0
     /// 10 ms.
     nonisolated static let tapWindowStep = 0.01

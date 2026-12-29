@@ -233,7 +233,7 @@ final class MagicMouseZoomSettingsTests: XCTestCase {
         XCTAssertEqual(zoom.amount, 2)
         XCTAssertEqual(zoom.lensSize, 300)
         XCTAssertEqual(zoom.tapWindow, MagicMouseZoom.defaultTapWindow)
-        XCTAssertEqual(zoom.animationLength, 0.25)
+        XCTAssertEqual(zoom.animationLength, 0.35)
         XCTAssertTrue(zoom.showsInScreenShare)
     }
 
