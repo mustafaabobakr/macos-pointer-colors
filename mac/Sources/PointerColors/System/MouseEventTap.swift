@@ -7,6 +7,10 @@ import Observation
 ///
 /// The tap exists only while some feature is on. Until Accessibility is allowed it checks every
 /// two seconds, and starts the moment it is.
+///
+/// Every event waits for a tap that may drop it, and mouse moves visibly lag while macOS is busy (as it
+/// fades the display's brightness when the Dock opens). So events that features only watch
+/// come through a second, listening tap, which nothing waits for.
 @MainActor
 @Observable
 final class MouseEventTap {
@@ -37,19 +41,22 @@ final class MouseEventTap {
     /// The event being handled as it came, before a hook that runs first moved it, as a zoom that
     /// stays put does: where the arrow is on screen. Nil when no such hook is on, or between events.
     @ObservationIgnored private(set) var unmoved: CGEvent?
-    @ObservationIgnored private var tap: CFMachPort?
-    @ObservationIgnored private var source: CFRunLoopSource?
+    /// Hooks that never change or drop an event.
+    @ObservationIgnored private var watchingIDs: Set<String> = []
+    @ObservationIgnored private var taps: [(port: CFMachPort, source: CFRunLoopSource)] = []
     @ObservationIgnored private var trustTimer: Timer?
 
     private init() {}
 
     /// Starts handing `types` to `handler` under `id`, or stops with nil. A hook that `runsFirst` sees
-    /// each event before the others, as one that moves the event must.
-    func set(_ id: String, types: [CGEventType], runsFirst: Bool = false, handler: Handler?) {
+    /// each event before the others, as one that moves the event must. One that `onlyWatches` always passes
+    /// events on unchanged, and may get them just after the apps do.
+    func set(_ id: String, types: [CGEventType], runsFirst: Bool = false, onlyWatches: Bool = false, handler: Handler?) {
         // Taking away a hook that isn't there changes nothing, so the tap stays as it is.
         guard handler != nil || handlers[id] != nil else { return }
         handlers[id] = handler.map { (types, $0) }
         if runsFirst, handler != nil { firstIDs.insert(id) } else { firstIDs.remove(id) }
+        if onlyWatches, handler != nil { watchingIDs.insert(id) } else { watchingIDs.remove(id) }
         rebuild()
     }
 
@@ -70,17 +77,31 @@ final class MouseEventTap {
         guard isTrusted else { return waitForTrust() }
         stopWaitingForTrust()
         rebuildDispatchTable()
-        let mask = dispatchTable.keys.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
-        let context = Unmanaged.passUnretained(self).toOpaque()
-        guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-                                          eventsOfInterest: mask, callback: Self.callback, userInfo: context) else {
+        let answered = Self.answeredTypes(of: handlers.map { ($0.value.types, watchingIDs.contains($0.key)) })
+        let watched = Set(dispatchTable.keys).subtracting(answered)
+        guard addTap(.defaultTap, for: answered), addTap(.listenOnly, for: watched) else {
+            removeTap()
             return waitForTrust()
         }
         isRunning = true
-        let source = CFMachPortCreateRunLoopSource(nil, tap, 0)
+    }
+
+    /// The types some hook may change or drop, so macOS has to wait for the answer.
+    nonisolated static func answeredTypes(of hooks: [(types: [CGEventType], onlyWatches: Bool)]) -> Set<CGEventType> {
+        Set(hooks.filter { !$0.onlyWatches }.flatMap(\.types))
+    }
+
+    /// False when macOS doesn't allow the tap. No types need no tap.
+    private func addTap(_ options: CGEventTapOptions, for types: Set<CGEventType>) -> Bool {
+        guard !types.isEmpty else { return true }
+        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: options,
+                                           eventsOfInterest: mask, callback: Self.callback, userInfo: context),
+              let source = CFMachPortCreateRunLoopSource(nil, port, 0) else { return false }
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        self.tap = tap
-        self.source = source
+        taps.append((port, source))
+        return true
     }
 
     private func rebuildDispatchTable() {
@@ -97,16 +118,15 @@ final class MouseEventTap {
         }
     }
 
-    /// Ends the tap for good. Only switching it off would leave it registered with macOS for as
+    /// Ends the taps for good. Only switching it off would leave it registered with macOS for as
     /// long as the app runs, one more with every rebuild.
     private func removeTap() {
-        if let tap {
-            CGEvent.tapEnable(tap: tap, enable: false)
-            CFMachPortInvalidate(tap)
+        for (port, source) in taps {
+            CGEvent.tapEnable(tap: port, enable: false)
+            CFMachPortInvalidate(port)
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
         }
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-        tap = nil
-        source = nil
+        taps = []
         isRunning = false
         dispatchTable = [:]
     }
@@ -137,7 +157,7 @@ final class MouseEventTap {
 
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            taps.forEach { CGEvent.tapEnable(tap: $0.port, enable: true) }
             return Unmanaged.passUnretained(event)
         }
         guard event.getIntegerValueField(.eventSourceUserData) != Self.syntheticMarker else {

@@ -55,7 +55,7 @@ final class PointerBatteryLabel {
         }
         monitors = [global, local].compactMap { $0 }
         // With Accessibility, the tap moves the label as soon as the move happens, before any app gets it.
-        MouseEventTap.shared.set(Self.tapID, types: Self.tapTypes) { [weak self] _, event in
+        MouseEventTap.shared.set(Self.tapID, types: Self.tapTypes, onlyWatches: true) { [weak self] _, event in
             self?.followAhead(event)
             return .pass
         }

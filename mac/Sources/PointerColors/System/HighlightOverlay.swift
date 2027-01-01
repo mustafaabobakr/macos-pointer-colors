@@ -38,6 +38,8 @@ final class HighlightOverlay {
     private var isWatchingTap = false
     /// The tap moves what follows the pointer as soon as it sees a move.
     private var isFollowingTap = false
+    /// Moves wait until the ring has followed.
+    private var followsBeforeApps = false
     /// The points the current trail has passed through, for a screenshot of it; nil between trails.
     private var trailBounds: CGRect?
     /// Counts trails, so a screenshot that kept its trail on screen only fades that one.
@@ -107,10 +109,13 @@ final class HighlightOverlay {
     /// as each move arrives would otherwise still find the ring where the pointer was a moment
     /// before, around where it is now. Without Accessibility only the event monitor moves them.
     private func watchFollow() {
-        guard settings.isActive != isFollowingTap else { return }
+        // Only a ring that stays by the pointer must be in place before the apps get the move; anything else follows alongside.
+        let needsEarly = settings.isActive && settings.showsRing
+        guard settings.isActive != isFollowingTap || needsEarly != followsBeforeApps else { return }
         isFollowingTap = settings.isActive
+        followsBeforeApps = needsEarly
         tap.set(Self.followID, types: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged],
-                handler: isFollowingTap ? { [weak self] type, event in
+                onlyWatches: !followsBeforeApps, handler: isFollowingTap ? { [weak self] type, event in
                     self?.followEarly(type, event)
                     return .pass
                 } : nil)
