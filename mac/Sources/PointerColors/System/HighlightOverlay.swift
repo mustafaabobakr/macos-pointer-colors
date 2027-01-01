@@ -20,7 +20,9 @@ final class HighlightOverlay {
     private let pointerScale: () -> Double
     private let tap: MouseEventTap
     private var style = HighlightStyle()
-    private var windows: [NSPanel] = []
+    private(set) var windows: [NSPanel] = []
+    /// The displays the windows were made for.
+    private var builtLayout: ScreenLayout?
     /// The windows are on screen; they're ordered out while nothing is drawn.
     private var windowsShown = false
     /// When something was last drawn, so the windows stay until it has faded.
@@ -66,7 +68,7 @@ final class HighlightOverlay {
         tap = .shared
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.rebuildWindows() }
+            MainActor.assumeIsolated { self?.screenParametersChanged() }
         }
         DispatchQueue.main.async { [weak self] in self?.observeAndUpdate() }
     }
@@ -199,7 +201,17 @@ final class HighlightOverlay {
         displays = []
     }
 
+    /// Makes the windows again only for a display that was added, removed, moved or resized, or when
+    /// macOS moved a window off its display. Rebuilding on every step of a brightness fade froze the mouse for a second.
+    private func screenParametersChanged() {
+        let layout = ScreenLayout.current
+        let windowsFit = windows.isEmpty || windows.map(\.frame) == layout.screens.map(\.frame)
+        guard layout != builtLayout || !windowsFit else { return }
+        rebuildWindows()
+    }
+
     private func rebuildWindows() {
+        builtLayout = .current
         windows.forEach { $0.orderOut(nil) }
         windowsShown = false
         displays = []

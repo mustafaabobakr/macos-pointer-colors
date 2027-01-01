@@ -139,6 +139,8 @@ final class Automation {
     @ObservationIgnored private var pointerMonitors: [Any] = []
     /// The frame of the display the pointer was last seen on, so most mouse moves end at one rect test.
     @ObservationIgnored private var lastScreenFrame: NSRect?
+    /// The displays as last read, to tell a real change from a brightness fade.
+    @ObservationIgnored private var screenLayout = ScreenLayout.current
 
     init(settings: AppSettings,
          applyPair: @escaping (String) -> Void,
@@ -428,12 +430,18 @@ final class Automation {
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.displays = DisplayInfo.current()
-                self?.lastDisplayID = nil
-                self?.lastScreenFrame = nil
-            }
+            MainActor.assumeIsolated { self?.screenParametersChanged() }
         }
+    }
+
+    /// Reads the displays again and finds the pointer's anew, but not for a mere brightness fade.
+    private func screenParametersChanged() {
+        let layout = ScreenLayout.current
+        guard layout != screenLayout else { return }
+        screenLayout = layout
+        displays = DisplayInfo.current()
+        lastDisplayID = nil
+        lastScreenFrame = nil
     }
 
     /// KeyPath-binding subscripts so SwiftUI rows avoid per-body closure `Binding(get:set:)`.
