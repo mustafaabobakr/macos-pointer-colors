@@ -3,6 +3,15 @@
 What changed in each release of the Pointer Colors Mac app. Downloads are on the
 [releases page](https://github.com/mustafaabobakr/macos-pointer-colors/releases).
 
+## 0.11.2 — 2027-01-02
+
+- **No more mouse freeze when the Dock opens.** With the Dock hidden automatically on a display with extra brightness, opening it could freeze the mouse for about a second: macOS fades the display's brightness then, and Pointer Colors rebuilt its overlay windows at every step. It now rebuilds them only when a display is really added, removed, moved or resized.
+- **Mouse moves no longer wait for Pointer Colors.** Features that only watch the pointer, like the battery label, pulses and the laser, now listen without holding up the move, so the pointer lags less while your Mac is busy. Moves still wait with **Ring** or **Focus the window under the pointer** on, or with Smart zoom set to **Stay where you zoomed**, since those need the move first.
+- **A lighter laser on several displays.** A laser stroke is now drawn only on the displays it reaches. With three displays and a stroke on one of them, that is 65% less CPU work.
+- **Lighter clicks.** The **Frost** and **Bokeh** click effects take about a fifth less time on the main thread.
+- **Less Magic Mouse work.** With Smart zoom's double tap left to **macOS only**, Pointer Colors no longer reads the mouse's touches.
+- **Finer zoom steps.** The Smart zoom amount now changes in steps of 0.1× instead of 0.25×, and a new setup zooms in over 0.35 seconds instead of 0.25.
+
 ## 0.11.1 — 2026-12-18
 
 - **Reliable > 4× pointer sizes across displays.** Moved the oversized cursor-scale watcher off the main thread onto a dedicated high-priority queue so main-thread UI work can never starve it when switching between displays with different pointer sizes.
