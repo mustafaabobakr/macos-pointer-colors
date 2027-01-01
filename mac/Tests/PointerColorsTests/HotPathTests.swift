@@ -1,0 +1,52 @@
+import AppKit
+import Foundation
+import Testing
+@testable import PointerColors
+
+/// The faster paths against what they replaced: same numbers, less work.
+@Suite("Hot paths")
+struct HotPathTests {
+    // MARK: Laser
+
+    @MainActor private static func laserStyle(_ look: LaserLook) -> HighlightStyle {
+        var style = HighlightStyle()
+        style.laserLook = look
+        style.laserOutlined = true
+        return style
+    }
+
+    /// The paths a laser view shows now, one per layer of its trail.
+    @MainActor private static func paths(_ view: LaserLayerView) -> [CGPath?] {
+        (view.layer?.sublayers?.last?.sublayers ?? []).map { ($0 as? CAShapeLayer)?.path }
+    }
+
+    @MainActor
+    @Test(arguments: LaserLook.allCases)
+    func `A laser trail costs a display nothing until it comes near, then shows whole`(look: LaserLook) {
+        let style = Self.laserStyle(look), frame = CGRect(x: 0, y: 0, width: 400, height: 300)
+        // The same stroke in a display's own coordinates, and where nothing is ever out of reach.
+        let far = LaserLayerView(frame: frame), whole = LaserLayerView(frame: CGRect(x: 0, y: 0, width: 4000, height: 300))
+        let points = (0...40).map { CGPoint(x: 1500 - Double($0) * 30, y: 150 + Double($0 % 5) * 6) }
+        for view in [far, whole] { view.startStroke(at: points[0], style: style, time: 0) }
+        #expect(Self.paths(far).allSatisfy { $0 == nil })
+        #expect(Self.paths(whole).allSatisfy { $0 != nil })
+        var wentDark = true
+        for (step, point) in points.enumerated().dropFirst() {
+            for view in [far, whole] { view.extendStroke(to: point, style: style, time: Double(step) / 60) }
+            if point.x > 500 { wentDark = wentDark && Self.paths(far).allSatisfy { $0 == nil } }
+            // Anywhere it could show, it's the whole trail, not just the part since it arrived.
+            if point.x <= 400 { #expect(Self.paths(far) == Self.paths(whole)) }
+        }
+        #expect(wentDark)
+        #expect(!Self.paths(far).isEmpty)
+    }
+
+    @MainActor
+    @Test func `A laser move that crosses a whole display in one step shows on it`() {
+        let style = Self.laserStyle(.goodNotes)
+        let view = LaserLayerView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+        view.startStroke(at: CGPoint(x: -600, y: 150), style: style, time: 0)
+        view.extendStroke(to: CGPoint(x: 1000, y: 150), style: style, time: 0.01)
+        #expect(Self.paths(view).allSatisfy { $0 != nil })
+    }
+}

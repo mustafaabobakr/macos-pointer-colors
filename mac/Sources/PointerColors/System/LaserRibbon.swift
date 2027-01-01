@@ -53,14 +53,23 @@ final class LaserTrailShape {
     private var along: [Double] = []
     private let settled: [LaserRibbon]
     private var settledCount = 0
-    private(set) var paths: [CGPath]
+    /// The paths through the points so far, until another is added.
+    private var drawnPaths: [CGPath]?
 
     /// `rims` add width to each size that doesn't thin with speed; none when left out.
     init(sizes: [Double], rims: [Double] = []) {
         self.sizes = sizes
         self.rims = sizes.indices.map { rims.indices.contains($0) ? rims[$0] : 0 }
         settled = sizes.map { _ in LaserRibbon() }
-        paths = sizes.map { _ in CGMutablePath() }
+    }
+
+    /// One path per size through every point added. Put together when asked for rather than at each
+    /// point, since a display the trail hasn't reached never shows it.
+    var paths: [CGPath] {
+        if let drawnPaths { return drawnPaths }
+        let made = makePaths()
+        drawnPaths = made
+        return made
     }
 
     /// A shape for laser parts: each part's size thins with speed, its rim doesn't.
@@ -80,7 +89,12 @@ final class LaserTrailShape {
         points.append(point)
         shares.append(share)
         settle()
-        paths = zip(settled, tail()).map { settledRibbon, tailRibbon in
+        drawnPaths = nil
+    }
+
+    private func makePaths() -> [CGPath] {
+        guard !points.isEmpty else { return sizes.map { _ in CGMutablePath() } }
+        return zip(settled, tail()).map { settledRibbon, tailRibbon in
             let path = settledRibbon.path.mutableCopy() ?? CGMutablePath()
             path.addPath(tailRibbon.path)
             return path

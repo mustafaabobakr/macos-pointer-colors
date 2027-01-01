@@ -10,6 +10,9 @@ import QuartzCore
 struct BokehBurstLayers {
     /// Keyframes per pulse: two for each of the clip's 13 frames.
     private static let samples = 26
+    /// The moments sampled, 0 to 1, and the same as key times: shared by every layer of every burst.
+    private static let moments = (0...samples).map { Double($0) / Double(samples) }
+    private static let keyTimes = moments.map { NSNumber(value: $0) }
     /// The blur filter's name on each layer, for animating its radius.
     private static let blurKey = "filters.blur.inputRadius"
 
@@ -91,10 +94,9 @@ struct BokehBurstLayers {
 
     /// Plays `key` on `layer` through the burst, its value at each moment from `value`.
     private func play(_ layer: CALayer, _ key: String, value: (Double) -> Any) {
-        let steps = (0...Self.samples).map { Double($0) / Double(Self.samples) }
         let frames = CAKeyframeAnimation(keyPath: key)
-        frames.values = steps.map(value)
-        frames.keyTimes = steps.map { NSNumber(value: $0) }
+        frames.values = Self.moments.map(value)
+        frames.keyTimes = Self.keyTimes
         frames.duration = duration
         frames.beginTime = begin
         frames.fillMode = .both

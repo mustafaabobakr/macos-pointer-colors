@@ -24,6 +24,9 @@ final class LaserLayerView: NSView {
     private var shape: LaserTrailShape?
     private var pace = LaserPace()
     private var lastShare = 1.0
+    /// The part being drawn has come near this display. Until then it's only kept track of: giving the
+    /// layers a path that shows nothing cost as much as drawing it, once per display at every move.
+    private var isInReach = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -121,6 +124,7 @@ final class LaserLayerView: NSView {
         strokePath = CGMutablePath()
         strokePath.move(to: point)
         lastPoint = point
+        isInReach = false
         shape = byPace ? LaserTrailShape(parts: parts, points: [point], shares: [lastShare]) : nil
     }
 
@@ -148,19 +152,28 @@ final class LaserLayerView: NSView {
         guard minimum == 0 || hypot(lastPoint.x - point.x, lastPoint.y - point.y) >= minimum else { return }
         self.lastPoint = point
         lastShare = pace.share(at: point, time: time)
-        if let shape { return extend(shape, to: point, in: stroke) }
-        strokePath.addLine(to: point)
-        let path = strokePath.copy()
-        withoutAnimation { stroke.sublayers?.forEach { ($0 as? CAShapeLayer)?.path = path } }
+        shape?.add(point, share: lastShare)
+        if shape == nil { strokePath.addLine(to: point) }
+        isInReach = isInReach || reachesView(from: lastPoint, to: point)
+        if isInReach { redraw(stroke) }
     }
 
-    /// Adds the point at the current pace's width and redraws each part.
-    private func extend(_ shape: LaserTrailShape, to point: CGPoint, in stroke: CALayer) {
-        shape.add(point, share: lastShare)
-        let layers = stroke.sublayers ?? []
+    /// Gives each of the part's layers its path through every point so far.
+    private func redraw(_ stroke: CALayer) {
+        let layers = (stroke.sublayers ?? []).compactMap { $0 as? CAShapeLayer }
+        let shared = shape == nil ? strokePath.copy() : nil
+        let paths = shape?.paths ?? []
         withoutAnimation {
-            for (layer, path) in zip(layers, shape.paths) { (layer as? CAShapeLayer)?.path = path }
+            for (index, layer) in layers.enumerated() { layer.path = shared ?? paths[index] }
         }
+    }
+
+    /// Whether a line between the points could show anything here, its width and glow included. A
+    /// glow fades out within three times its radius.
+    private func reachesView(from start: CGPoint, to end: CGPoint) -> Bool {
+        let reach = (strokeLook ?? []).map { $0.width / 2 + $0.blur * 3 }.max() ?? 0
+        let line = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y))
+        return line.insetBy(dx: -reach - 1, dy: -reach - 1).intersects(bounds)
     }
 
     /// The button came up: the trail stays for the style's hold, fades by the end of its
