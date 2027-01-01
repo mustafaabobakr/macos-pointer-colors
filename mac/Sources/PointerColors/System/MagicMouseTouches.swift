@@ -16,6 +16,14 @@ final class MagicMouseTouches {
     private(set) var hasMagicMouse = false
     /// Gets each frame's finger count, its time on the system uptime clock, and its biggest contact.
     @ObservationIgnored var onFrame: ((Int, TimeInterval, Float) -> Void)?
+    /// Whether the touches themselves are read. Off, it only tells whether a Magic Mouse is connected:
+    /// a finger on the mouse sends frame after frame, and each one wakes the main thread.
+    @ObservationIgnored var readsFrames = true {
+        didSet {
+            guard isRunning, readsFrames != oldValue else { return }
+            if readsFrames { startFrames() } else { stopFrames() }
+        }
+    }
 
     /// The family Apple's multitouch driver gives a Magic Mouse. Trackpads have others.
     nonisolated static let magicMouseFamily: Int32 = 112
@@ -61,19 +69,28 @@ final class MagicMouseTouches {
             var family: Int32 = 0
             return api.familyID(device, &family) == 0 && family == Self.magicMouseFamily
         }
+        if readsFrames { startFrames() }
+        hasMagicMouse = !devices.isEmpty
+    }
+
+    private func startFrames() {
+        guard let api else { return }
         for device in devices {
             api.register(device, Self.callback)
             _ = api.start(device, 0)
         }
-        hasMagicMouse = !devices.isEmpty
     }
 
-    private func closeDevices() {
+    private func stopFrames() {
         guard let api else { return }
         for device in devices {
             api.unregister(device, Self.callback)
             _ = api.stop(device)
         }
+    }
+
+    private func closeDevices() {
+        if readsFrames { stopFrames() }
         devices = []
         deviceList = nil
         hasMagicMouse = false

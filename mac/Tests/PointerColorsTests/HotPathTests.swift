@@ -49,4 +49,19 @@ struct HotPathTests {
         view.extendStroke(to: CGPoint(x: 1000, y: 150), style: style, time: 0.01)
         #expect(Self.paths(view).allSatisfy { $0 != nil })
     }
+
+    // MARK: Magic Mouse
+
+    @MainActor
+    @Test func `Touches are read only while Pointer Colors' own detection has a say`() throws {
+        let suite = "hot-path-touches-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let zoom = MagicMouseZoom(defaults: defaults)
+        #expect(!zoom.isOn)
+        for detection in TapDetection.allCases + TapDetection.allCases.reversed() {
+            zoom.tapDetection = detection
+            #expect(zoom.touches.readsFrames == detection.usesOwnTaps)
+        }
+    }
 }

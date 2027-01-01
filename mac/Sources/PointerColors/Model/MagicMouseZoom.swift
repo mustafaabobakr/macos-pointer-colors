@@ -41,6 +41,7 @@ final class MagicMouseZoom {
             defaults.set(tapDetection.rawValue, forKey: Key.tapDetection)
             votes = TapVotes(detection: tapDetection)
             watchSmartMagnify()
+            watchOwnTaps()
         }
     }
     /// The event tap, for macOS's double tap or sending clicks to what a zoom that stays put shows,
@@ -385,16 +386,30 @@ final class MagicMouseZoom {
         guard isOn else {
             touches.stop()
             zooms.zoomOutAll(animated: false)
-            clickMonitors.forEach(NSEvent.removeMonitor)
-            clickMonitors = []
+            stopWatchingClicks()
             return
         }
         // A clip recording shows the settings only; it never reads the mouse's touches.
         guard !ScreenshotRenderer.isRendering else { return }
+        watchOwnTaps()
         touches.start()
+    }
+
+    /// Reads the mouse's touches, and the clicks and scrolls that rule a tap out, only while Pointer
+    /// Colors' own detection has a say. With macOS only, every touch frame was read to be ignored.
+    private func watchOwnTaps() {
+        let reads = tapDetection.usesOwnTaps
+        // A finger already on the mouse as reading starts isn't the start of a tap.
+        if reads, !touches.readsFrames { doubleTap.interrupt(at: CACurrentMediaTime()) }
+        touches.readsFrames = reads
+        guard isOn, reads, !ScreenshotRenderer.isRendering else { return stopWatchingClicks() }
         watchClicks()
     }
 
+    private func stopWatchingClicks() {
+        clickMonitors.forEach(NSEvent.removeMonitor)
+        clickMonitors = []
+    }
 
     /// A click's finger touches the mouse too, and so does a scroll's flick, so neither must count as a tap.
     private func watchClicks() {
