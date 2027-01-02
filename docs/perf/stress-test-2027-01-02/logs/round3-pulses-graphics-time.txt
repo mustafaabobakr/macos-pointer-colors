@@ -1,0 +1,12 @@
+old   frost 20 a second                graphics 408 ms/s (screen alone 58), window server 72%
+old   bokeh without blur 20 a second   graphics 340 ms/s (screen alone 243), window server 86%
+new   frost 20 a second                graphics 282 ms/s (screen alone 131), window server 68%
+new   bokeh without blur 20 a second   graphics 214 ms/s (screen alone 131), window server 55%
+old   frost 20 a second                graphics 509 ms/s (screen alone 144), window server 90%
+old   bokeh without blur 20 a second   graphics 347 ms/s (screen alone 154), window server 92%
+new   frost 20 a second                graphics 287 ms/s (screen alone 170), window server 67%
+new   bokeh without blur 20 a second   graphics 214 ms/s (screen alone 141), window server 56%
+old   frost 20 a second                graphics 503 ms/s (screen alone 142), window server 83%
+old   bokeh without blur 20 a second   graphics 338 ms/s (screen alone 164), window server 96%
+new   frost 20 a second                graphics 295 ms/s (screen alone 169), window server 75%
+new   bokeh without blur 20 a second   graphics 113 ms/s (screen alone 145), window server 41%

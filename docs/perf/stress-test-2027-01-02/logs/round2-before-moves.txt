@@ -1,0 +1,33 @@
+Test Suite 'Selected tests' started at 2027-01-02 17:33:09.131.
+Test Suite 'PointerColorsTests.xctest' started at 2027-01-02 17:33:09.132.
+Test Suite 'StressMovesTests' started at 2027-01-02 17:33:09.132.
+Test Case '-[PointerColorsTests.StressMovesTests testAutomaticPairs]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testAutomaticPairs]' passed (8.301 seconds).
+Test Case '-[PointerColorsTests.StressMovesTests testBatteryLabel]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testBatteryLabel]' passed (4.188 seconds).
+Test Case '-[PointerColorsTests.StressMovesTests testHighlightWithAPairForEachDisplay]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testHighlightWithAPairForEachDisplay]' passed (4.249 seconds).
+Test Case '-[PointerColorsTests.StressMovesTests testHoverFocus]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testHoverFocus]' passed (4.157 seconds).
+Test Case '-[PointerColorsTests.StressMovesTests testNothingOn]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testNothingOn]' passed (8.250 seconds).
+Test Suite 'StressMovesTests' passed at 2027-01-02 17:33:38.278.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 29.145 (29.146) seconds
+Test Suite 'PointerColorsTests.xctest' passed at 2027-01-02 17:33:38.278.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 29.145 (29.146) seconds
+Test Suite 'Selected tests' passed at 2027-01-02 17:33:38.278.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 29.145 (29.147) seconds
+STRESS	moves.a pair for each display at 125 Hz	moves_s=78.0	app_cpu_pct=1.6458	kinstr_move=805.3	app_mW=37.3
+STRESS	moves.a pair for each display at 1000 Hz	moves_s=602.5	app_cpu_pct=7.2422	kinstr_move=680.2	app_mW=198.8
+STRESS	moves.a pair for each display and app at 125 Hz	moves_s=215.2	app_cpu_pct=1.6395	kinstr_move=276.8	app_mW=36.4
+STRESS	moves.a pair for each display and app at 1000 Hz	moves_s=555.3	app_cpu_pct=7.4155	kinstr_move=751.6	app_mW=207.0
+STRESS	moves.battery label under the pointer at 125 Hz	moves_s=94.0	app_cpu_pct=5.6339	kinstr_move=2105.6	app_mW=132.1
+STRESS	moves.battery label under the pointer at 1000 Hz	moves_s=711.8	app_cpu_pct=26.4	kinstr_move=1706.7	app_mW=667.4
+STRESS	moves.highlight on, nothing drawn, and a pair for each display at 125 Hz	moves_s=310.6	app_cpu_pct=1.8373	kinstr_move=184.7	app_mW=37.7
+STRESS	moves.highlight on, nothing drawn, and a pair for each display at 1000 Hz	moves_s=632.6	app_cpu_pct=8.6815	kinstr_move=639.1	app_mW=214.2
+STRESS	moves.hover focus at 125 Hz	moves_s=101.3	app_cpu_pct=1.1154	kinstr_move=376.2	app_mW=23.0
+STRESS	moves.hover focus at 1000 Hz	moves_s=762.6	app_cpu_pct=5.1509	kinstr_move=365.1	app_mW=133.5
+STRESS	moves.nothing on at 125 Hz	moves_s=90.0	app_cpu_pct=0.2586	kinstr_move=82.5	app_mW=5.0072
+STRESS	moves.nothing on at 1000 Hz	moves_s=685.1	app_cpu_pct=0.9206	kinstr_move=79.1	app_mW=23.9
+STRESS	moves.one listening tap on its own thread at 125 Hz	moves_s=132.6	app_cpu_pct=0.6148	kinstr_move=167.5	app_mW=13.1
+STRESS	moves.one listening tap on its own thread at 1000 Hz	moves_s=626.9	app_cpu_pct=3.2078	kinstr_move=269.2	app_mW=81.3

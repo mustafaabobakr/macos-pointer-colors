@@ -1,0 +1,101 @@
+Test Suite 'Selected tests' started at 2027-01-02 15:28:14.891.
+Test Suite 'PointerColorsTests.xctest' started at 2027-01-02 15:28:14.892.
+Test Suite 'StressModelTests' started at 2027-01-02 15:28:14.892.
+Test Case '-[PointerColorsTests.StressModelTests testBackupRoundTrip]' started.
+Test Case '-[PointerColorsTests.StressModelTests testBackupRoundTrip]' passed (0.884 seconds).
+Test Case '-[PointerColorsTests.StressModelTests testBatteryHistorySaveAndLoad]' started.
+mac/Tests/PointerColorsTests/Stress/StressModelTests.swift:43: Test Case '-[PointerColorsTests.StressModelTests testBatteryHistorySaveAndLoad]' measured [Memory Physical, kB] average: 0.000, relative standard deviation: 0.000%, values: [0.000000, 0.000000, 0.000000, 0.000000, 0.000000], performanceMetricID:com.apple.dt.XCTMetric_Memory.physical, baselineName: "", baselineAverage: , polarity: prefers smaller, maxPercentRegression: 10.000%, maxPercentRelativeStandardDeviation: 10.000%, maxRegression: 0.000, maxStandardDeviation: 0.000
+mac/Tests/PointerColorsTests/Stress/StressModelTests.swift:43: Test Case '-[PointerColorsTests.StressModelTests testBatteryHistorySaveAndLoad]' measured [CPU Cycles, kC] average: 18691.862, relative standard deviation: 1.464%, values: [18912.232000, 19105.032000, 18521.289000, 18557.036000, 18363.719000], performanceMetricID:com.apple.dt.XCTMetric_CPU.cycles, baselineName: "", baselineAverage: , polarity: prefers smaller, maxPercentRegression: 10.000%, maxPercentRelativeStandardDeviation: 10.000%, maxRegression: 0.000, maxStandardDeviation: 0.000
+mac/Tests/PointerColorsTests/Stress/StressModelTests.swift:43: Test Case '-[PointerColorsTests.StressModelTests testBatteryHistorySaveAndLoad]' measured [Clock Monotonic Time, s] average: 0.004, relative standard deviation: 1.181%, values: [0.004291, 0.004430, 0.004302, 0.004321, 0.004370], performanceMetricID:com.apple.dt.XCTMetric_Clock.time.monotonic, baselineName: "", baselineAverage: , polarity: prefers smaller, maxPercentRegression: 10.000%, maxPercentRelativeStandardDeviation: 10.000%, maxRegression: 0.000, maxStandardDeviation: 0.000
+mac/Tests/PointerColorsTests/Stress/StressModelTests.swift:43: Test Case '-[PointerColorsTests.StressModelTests testBatteryHistorySaveAndLoad]' measured [CPU Time, s] average: 0.004, relative standard deviation: 1.310%, values: [0.004447, 0.004603, 0.004457, 0.004450, 0.004493], performanceMetricID:com.apple.dt.XCTMetric_CPU.time, baselineName: "", baselineAverage: , polarity: prefers smaller, maxPercentRegression: 10.000%, maxPercentRelativeStandardDeviation: 10.000%, maxRegression: 0.000, maxStandardDeviation: 0.000
+mac/Tests/PointerColorsTests/Stress/StressModelTests.swift:43: Test Case '-[PointerColorsTests.StressModelTests testBatteryHistorySaveAndLoad]' measured [CPU Instructions Retired, kI] average: 95723.859, relative standard deviation: 0.059%, values: [95792.569000, 95682.698000, 95793.675000, 95676.374000, 95673.980000], performanceMetricID:com.apple.dt.XCTMetric_CPU.instructions_retired, baselineName: "", baselineAverage: , polarity: prefers smaller, maxPercentRegression: 10.000%, maxPercentRelativeStandardDeviation: 10.000%, maxRegression: 0.000, maxStandardDeviation: 0.000
+mac/Tests/PointerColorsTests/Stress/StressModelTests.swift:43: Test Case '-[PointerColorsTests.StressModelTests testBatteryHistorySaveAndLoad]' measured [Memory Peak Physical, kB] average: 40452.840, relative standard deviation: 0.077%, values: [40403.688000, 40436.456000, 40452.840000, 40485.608000, 40485.608000], performanceMetricID:com.apple.dt.XCTMetric_Memory.physical_peak, baselineName: "", baselineAverage: , polarity: prefers smaller, maxPercentRegression: 10.000%, maxPercentRelativeStandardDeviation: 10.000%, maxRegression: 0.000, maxStandardDeviation: 0.000
+Test Case '-[PointerColorsTests.StressModelTests testBatteryHistorySaveAndLoad]' passed (0.739 seconds).
+Test Case '-[PointerColorsTests.StressModelTests testBatteryPageNumbers]' started.
+mac/Tests/PointerColorsTests/Stress/StressModelTests.swift:57: Test Case '-[PointerColorsTests.StressModelTests testBatteryPageNumbers]' measured [Clock Monotonic Time, s] average: 0.006, relative standard deviation: 0.313%, values: [0.005707, 0.005660, 0.005701, 0.005692, 0.005708], performanceMetricID:com.apple.dt.XCTMetric_Clock.time.monotonic, baselineName: "", baselineAverage: , polarity: prefers smaller, maxPercentRegression: 10.000%, maxPercentRelativeStandardDeviation: 10.000%, maxRegression: 0.000, maxStandardDeviation: 0.000
+mac/Tests/PointerColorsTests/Stress/StressModelTests.swift:57: Test Case '-[PointerColorsTests.StressModelTests testBatteryPageNumbers]' measured [CPU Instructions Retired, kI] average: 134010.249, relative standard deviation: 0.011%, values: [134032.565000, 134021.302000, 134002.665000, 133997.993000, 133996.722000], performanceMetricID:com.apple.dt.XCTMetric_CPU.instructions_retired, baselineName: "", baselineAverage: , polarity: prefers smaller, maxPercentRegression: 10.000%, maxPercentRelativeStandardDeviation: 10.000%, maxRegression: 0.000, maxStandardDeviation: 0.000
+mac/Tests/PointerColorsTests/Stress/StressModelTests.swift:57: Test Case '-[PointerColorsTests.StressModelTests testBatteryPageNumbers]' measured [CPU Cycles, kC] average: 23409.719, relative standard deviation: 0.428%, values: [23542.702000, 23334.237000, 23336.399000, 23314.673000, 23520.586000], performanceMetricID:com.apple.dt.XCTMetric_CPU.cycles, baselineName: "", baselineAverage: , polarity: prefers smaller, maxPercentRegression: 10.000%, maxPercentRelativeStandardDeviation: 10.000%, maxRegression: 0.000, maxStandardDeviation: 0.000
+mac/Tests/PointerColorsTests/Stress/StressModelTests.swift:57: Test Case '-[PointerColorsTests.StressModelTests testBatteryPageNumbers]' measured [CPU Time, s] average: 0.006, relative standard deviation: 0.453%, values: [0.005869, 0.005788, 0.005830, 0.005823, 0.005843], performanceMetricID:com.apple.dt.XCTMetric_CPU.time, baselineName: "", baselineAverage: , polarity: prefers smaller, maxPercentRegression: 10.000%, maxPercentRelativeStandardDeviation: 10.000%, maxRegression: 0.000, maxStandardDeviation: 0.000
+Test Case '-[PointerColorsTests.StressModelTests testBatteryPageNumbers]' passed (9.396 seconds).
+Test Case '-[PointerColorsTests.StressModelTests testDefaultsToolOnTheMainThread]' started.
+Test Case '-[PointerColorsTests.StressModelTests testDefaultsToolOnTheMainThread]' passed (1.819 seconds).
+Test Case '-[PointerColorsTests.StressModelTests testEventLogic]' started.
+Test Case '-[PointerColorsTests.StressModelTests testEventLogic]' passed (0.056 seconds).
+Test Case '-[PointerColorsTests.StressModelTests testPairLibraryWithThousandsOfPairs]' started.
+Test Case '-[PointerColorsTests.StressModelTests testPairLibraryWithThousandsOfPairs]' passed (0.437 seconds).
+Test Case '-[PointerColorsTests.StressModelTests testScreenshotEncoding]' started.
+Test Case '-[PointerColorsTests.StressModelTests testScreenshotEncoding]' passed (0.359 seconds).
+Test Case '-[PointerColorsTests.StressModelTests testSearchAndText]' started.
+Test Case '-[PointerColorsTests.StressModelTests testSearchAndText]' passed (0.089 seconds).
+Test Case '-[PointerColorsTests.StressModelTests testSystemCalls]' started.
+Test Case '-[PointerColorsTests.StressModelTests testSystemCalls]' passed (0.120 seconds).
+Test Case '-[PointerColorsTests.StressModelTests testUpdateChecksOnABadNetwork]' started.
+Test Case '-[PointerColorsTests.StressModelTests testUpdateChecksOnABadNetwork]' passed (0.918 seconds).
+Test Suite 'StressModelTests' passed at 2027-01-02 15:28:29.712.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 14.818 (14.820) seconds
+Test Suite 'PointerColorsTests.xctest' passed at 2027-01-02 15:28:29.712.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 14.818 (14.820) seconds
+Test Suite 'Selected tests' passed at 2027-01-02 15:28:29.712.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 14.818 (14.820) seconds
+STRESS	backup.export keys=2000 readings=2000	wall_ms=3.1835	cpu_ms=3.1850	Minstr=77.2	energy_mJ=0.0000
+STRESS	backup.restore keys=2000	wall_ms=236.9	cpu_ms=56.3	Minstr=605.2	energy_mJ=269.8
+STRESS	battery.record+save readings=200	wall_ms=0.6103	cpu_ms=0.5891	Minstr=12.2	energy_mJ=3.5681
+STRESS	battery.load readings=200	wall_ms=0.4030	cpu_ms=0.4036	Minstr=9.6228	energy_mJ=0.0000
+STRESS	battery.file readings=200	KB=44.4
+STRESS	battery.record+save readings=2000	wall_ms=4.3396	cpu_ms=4.2779	Minstr=92.9	energy_mJ=25.3
+STRESS	battery.load readings=2000	wall_ms=3.8991	cpu_ms=3.8997	Minstr=92.6	energy_mJ=0.0000
+STRESS	battery.file readings=2000	KB=440.4
+STRESS	battery.record+save readings=20000	wall_ms=42.9	cpu_ms=42.2	Minstr=900.2	energy_mJ=241.2
+STRESS	battery.load readings=20000	wall_ms=38.5	cpu_ms=38.5	Minstr=926.4	energy_mJ=187.1
+STRESS	battery.file readings=20000	KB=4400.5
+STRESS	battery.charges readings=200	wall_ms=0.0032	cpu_ms=0.0033	Minstr=0.0735	energy_mJ=0.0000
+STRESS	battery.report readings=200	wall_ms=0.5678	cpu_ms=0.5680	Minstr=13.4	energy_mJ=0.0000
+STRESS	battery.estimates days=60 readings=200	wall_ms=34.5	cpu_ms=34.5	Minstr=809.5	energy_mJ=196.2
+STRESS	battery.estimates days=180 readings=200	wall_ms=102.2	cpu_ms=102.2	Minstr=2398.3	energy_mJ=653.6
+STRESS	battery.charges readings=2000	wall_ms=0.0271	cpu_ms=0.0272	Minstr=0.6127	energy_mJ=0.0000
+STRESS	battery.report readings=2000	wall_ms=5.6548	cpu_ms=5.6550	Minstr=132.0	energy_mJ=43.6
+STRESS	battery.estimates days=60 readings=2000	wall_ms=348.2	cpu_ms=348.1	Minstr=8047.4	energy_mJ=2290.2
+STRESS	battery.estimates days=180 readings=2000	wall_ms=1057.6	cpu_ms=1051.7	Minstr=23875.4	energy_mJ=7017.6
+STRESS	battery.charges readings=6000	wall_ms=0.0873	cpu_ms=0.0874	Minstr=1.8215	energy_mJ=0.0000
+STRESS	battery.report readings=6000	wall_ms=18.8	cpu_ms=18.0	Minstr=396.5	energy_mJ=109.0
+STRESS	battery.estimates days=60 readings=6000	wall_ms=1081.5	cpu_ms=1076.6	Minstr=24167.3	energy_mJ=6914.8
+STRESS	battery.estimates days=180 readings=6000	wall_ms=3199.6	cpu_ms=3173.1	Minstr=71691.4	energy_mJ=20459.1
+STRESS	defaultsTool.number	wall_ms=67.2	cpu_ms=0.6840	Minstr=2.4592	energy_mJ=1.0622
+STRESS	defaultsTool.pair (2 colors + 1 check)	wall_ms=203.6	cpu_ms=3.0250	Minstr=7.8894	energy_mJ=0.8840
+STRESS	touch.frame	wall_ms=0.0000	cpu_ms=0.0000	Minstr=0.0001	energy_mJ=0.0000
+STRESS	click.debounce	wall_ms=0.0000	cpu_ms=0.0000	Minstr=0.0000	energy_mJ=0.0000
+STRESS	laser.pace 1000Hz	wall_ms=0.0001	cpu_ms=0.0001	Minstr=0.0011	energy_mJ=0.0004
+STRESS	hover.observe	wall_ms=0.0000	cpu_ms=0.0000	Minstr=0.0007	energy_mJ=0.0000
+STRESS	swipe.handle	wall_ms=0.0000	cpu_ms=0.0000	Minstr=0.0003	energy_mJ=0.0000
+STRESS	pairs.init custom=10	wall_ms=0.0497	cpu_ms=0.0505	Minstr=0.8590	energy_mJ=0.0000
+STRESS	pairs.hide custom=10	wall_ms=0.1222	cpu_ms=0.0808	Minstr=1.0793	energy_mJ=0.2330
+STRESS	pairs.match-none custom=10	wall_ms=0.2310	cpu_ms=0.2312	Minstr=4.6319	energy_mJ=0.0000
+STRESS	pairs.init custom=100	wall_ms=0.3695	cpu_ms=0.3703	Minstr=7.4271	energy_mJ=0.0000
+STRESS	pairs.hide custom=100	wall_ms=0.4987	cpu_ms=0.4581	Minstr=8.2950	energy_mJ=1.6230
+STRESS	pairs.match-none custom=100	wall_ms=0.5374	cpu_ms=0.5376	Minstr=11.8	energy_mJ=0.0000
+STRESS	pairs.init custom=1000	wall_ms=3.1020	cpu_ms=3.1026	Minstr=73.0	energy_mJ=0.0000
+STRESS	pairs.hide custom=1000	wall_ms=3.6596	cpu_ms=3.6104	Minstr=80.7	energy_mJ=20.9
+STRESS	pairs.match-none custom=1000	wall_ms=3.4745	cpu_ms=3.4747	Minstr=83.7	energy_mJ=20.1
+STRESS	pairs.init custom=5000	wall_ms=14.9	cpu_ms=14.9	Minstr=365.7	energy_mJ=64.1
+STRESS	pairs.hide custom=5000	wall_ms=18.9	cpu_ms=18.8	Minstr=404.5	energy_mJ=112.7
+STRESS	pairs.match-none custom=5000	wall_ms=16.5	cpu_ms=16.5	Minstr=403.2	energy_mJ=82.1
+STRESS	shot.png 1200x800	wall_ms=15.6	cpu_ms=15.5	Minstr=232.8	energy_mJ=77.7
+STRESS	shot.size 1200x800	KB=746.8
+STRESS	shot.png 3840x2160	wall_ms=94.2	cpu_ms=93.7	Minstr=1704.9	energy_mJ=628.8
+STRESS	shot.size 3840x2160	KB=4291.5
+STRESS	search.keystroke	wall_ms=0.1159	cpu_ms=0.1158	Minstr=2.0428	energy_mJ=0.2042
+STRESS	changelog.parse releases=30	wall_ms=0.0614	cpu_ms=0.0624	Minstr=1.4478	energy_mJ=0.0000
+STRESS	changelog.parse releases=3000	wall_ms=5.4706	cpu_ms=5.4587	Minstr=141.4	energy_mJ=58.8
+STRESS	notes.render lines=500	wall_ms=16.3	cpu_ms=16.2	Minstr=304.5	energy_mJ=86.1
+STRESS	notes.cut lines=500	wall_ms=2.3548	cpu_ms=2.3554	Minstr=64.8	energy_mJ=52.1
+STRESS	system.NSScreen.screens	wall_ms=0.0001	cpu_ms=0.0001	Minstr=0.0015	energy_mJ=0.0000
+STRESS	system.ScreenLayout.current	wall_ms=0.0026	cpu_ms=0.0026	Minstr=0.0561	energy_mJ=0.0000
+STRESS	system.DisplayInfo.current	wall_ms=0.0645	cpu_ms=0.0314	Minstr=0.2201	energy_mJ=0.1232
+STRESS	system.zoomUnderPointer	wall_ms=0.0010	cpu_ms=0.0010	Minstr=0.0207	energy_mJ=0.0000
+STRESS	system.windowNumber	wall_ms=0.0004	cpu_ms=0.0004	Minstr=0.0063	energy_mJ=0.0000
+STRESS	system.findWindow	wall_ms=0.0167	cpu_ms=0.0068	Minstr=0.0482	energy_mJ=0.0189
+STRESS	system.windowListOwner	wall_ms=0.3540	cpu_ms=0.1159	Minstr=2.3511	energy_mJ=0.8438
+STRESS	system.pointerTarget	wall_ms=0.0000	cpu_ms=0.0000	Minstr=0.0006	energy_mJ=0.0000
+STRESS	system.cursorScale	wall_ms=0.0078	cpu_ms=0.0030	Minstr=0.0236	energy_mJ=0.0097
+STRESS	system.batteryReadings	wall_ms=0.1410	cpu_ms=0.0909	Minstr=1.0167	energy_mJ=0.4497
+STRESS	update.checks at once=50	seconds=0.9144	cpu_ms=29.9	failed_cleanly=50.0

@@ -1,0 +1,62 @@
+Test Suite 'Selected tests' started at 2027-01-02 18:01:47.439.
+Test Suite 'PointerColorsTests.xctest' started at 2027-01-02 18:01:47.440.
+Test Suite 'StressUITests' started at 2027-01-02 18:01:47.440.
+Test Case '-[PointerColorsTests.StressUITests testEveryPageOpenAndLeftAlone]' started.
+Test Case '-[PointerColorsTests.StressUITests testEveryPageOpenAndLeftAlone]' passed (65.456 seconds).
+Test Case '-[PointerColorsTests.StressUITests testTypingAndSwitching]' started.
+Test Case '-[PointerColorsTests.StressUITests testTypingAndSwitching]' passed (19.580 seconds).
+Test Suite 'StressUITests' passed at 2027-01-02 18:03:12.476.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 85.036 (85.036) seconds
+Test Suite 'PointerColorsTests.xctest' passed at 2027-01-02 18:03:12.476.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 85.036 (85.036) seconds
+Test Suite 'Selected tests' passed at 2027-01-02 18:03:12.476.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 85.036 (85.037) seconds
+STRESS	page.general opens	wall_ms=417.6
+STRESS	page.general open, left alone	seconds=1.2002	app_cpu_pct=2.3936	ws_cpu_pct=54.2	gpu_ms_s=221.1	app_mW=52.1	Minstr_s=100.8	foot_MB=61.0	foot_change_MB=0.6250
+STRESS	page.general window closed	seconds=1.2003	app_cpu_pct=1.8196	ws_cpu_pct=51.7	gpu_ms_s=148.5	app_mW=38.1	Minstr_s=64.7	foot_MB=58.3	foot_change_MB=0.0312
+STRESS	page.pairs opens	wall_ms=284.7
+STRESS	page.pairs open, left alone	seconds=1.2003	app_cpu_pct=2.4853	ws_cpu_pct=40.0	gpu_ms_s=113.7	app_mW=21.5	Minstr_s=62.2	foot_MB=89.4	foot_change_MB=0.0781
+STRESS	page.pairs window closed	seconds=1.2003	app_cpu_pct=2.0616	ws_cpu_pct=35.8	gpu_ms_s=53.4	app_mW=22.9	Minstr_s=62.6	foot_MB=89.3	foot_change_MB=0.0156
+STRESS	page.automation opens	wall_ms=245.8
+STRESS	page.automation open, left alone	seconds=1.2002	app_cpu_pct=2.7504	ws_cpu_pct=53.3	gpu_ms_s=190.0	app_mW=38.6	Minstr_s=103.4	foot_MB=115.5	foot_change_MB=0.1875
+STRESS	page.automation window closed	seconds=1.2001	app_cpu_pct=1.6592	ws_cpu_pct=49.2	gpu_ms_s=164.4	app_mW=34.8	Minstr_s=65.0	foot_MB=115.5	foot_change_MB=0.0312
+STRESS	page.appearance opens	wall_ms=160.7
+STRESS	page.appearance open, left alone	seconds=1.2001	app_cpu_pct=2.6776	ws_cpu_pct=58.3	gpu_ms_s=227.8	app_mW=40.1	Minstr_s=101.7	foot_MB=133.5	foot_change_MB=0.4062
+STRESS	page.appearance window closed	seconds=1.2005	app_cpu_pct=2.8767	ws_cpu_pct=41.6	gpu_ms_s=134.3	app_mW=16.1	Minstr_s=63.1	foot_MB=133.6	foot_change_MB=0.0312
+STRESS	page.ring opens	wall_ms=200.3
+STRESS	page.ring open, left alone	seconds=1.2001	app_cpu_pct=2.8125	ws_cpu_pct=49.2	gpu_ms_s=182.1	app_mW=12.7	Minstr_s=63.8	foot_MB=155.6	foot_change_MB=-218.5
+STRESS	page.ring window closed	seconds=1.2003	app_cpu_pct=1.6116	ws_cpu_pct=47.5	gpu_ms_s=169.8	app_mW=36.2	Minstr_s=64.4	foot_MB=155.6	foot_change_MB=0.0156
+STRESS	page.pulse opens	wall_ms=446.0
+STRESS	page.pulse open, left alone	seconds=1.2003	app_cpu_pct=1.7799	ws_cpu_pct=40.8	gpu_ms_s=135.8	app_mW=36.6	Minstr_s=63.6	foot_MB=194.4	foot_change_MB=0.0625
+STRESS	page.pulse window closed	seconds=1.2003	app_cpu_pct=1.7662	ws_cpu_pct=44.2	gpu_ms_s=130.6	app_mW=36.8	Minstr_s=65.1	foot_MB=194.4	foot_change_MB=0.0156
+STRESS	page.laser opens	wall_ms=362.2
+STRESS	page.laser open, left alone	seconds=1.2004	app_cpu_pct=2.0530	ws_cpu_pct=59.1	gpu_ms_s=224.3	app_mW=43.0	Minstr_s=73.8	foot_MB=227.1	foot_change_MB=-218.2
+STRESS	page.laser window closed	seconds=1.2001	app_cpu_pct=1.8835	ws_cpu_pct=55.0	gpu_ms_s=176.3	app_mW=40.1	Minstr_s=67.0	foot_MB=227.6	foot_change_MB=0.0312
+STRESS	page.press opens	wall_ms=190.4
+STRESS	page.press open, left alone	seconds=1.2002	app_cpu_pct=1.9027	ws_cpu_pct=55.8	gpu_ms_s=191.2	app_mW=39.4	Minstr_s=66.3	foot_MB=246.7	foot_change_MB=0.0625
+STRESS	page.press window closed	seconds=1.2002	app_cpu_pct=1.8120	ws_cpu_pct=33.3	gpu_ms_s=69.8	app_mW=39.4	Minstr_s=67.7	foot_MB=246.3	foot_change_MB=-0.2812
+STRESS	page.speed opens	wall_ms=139.2
+STRESS	page.speed open, left alone	seconds=1.2001	app_cpu_pct=1.8437	ws_cpu_pct=33.3	gpu_ms_s=65.7	app_mW=31.7	Minstr_s=66.5	foot_MB=259.2	foot_change_MB=0.0781
+STRESS	page.speed window closed	seconds=1.2001	app_cpu_pct=1.8938	ws_cpu_pct=46.7	gpu_ms_s=124.7	app_mW=34.6	Minstr_s=67.3	foot_MB=255.9	foot_change_MB=-0.4375
+STRESS	page.zoom opens	wall_ms=438.9
+STRESS	page.zoom open, left alone	seconds=1.2004	app_cpu_pct=2.5553	ws_cpu_pct=39.2	gpu_ms_s=126.6	app_mW=18.7	Minstr_s=65.8	foot_MB=307.5	foot_change_MB=-148.4
+STRESS	page.zoom window closed	seconds=1.2002	app_cpu_pct=2.2959	ws_cpu_pct=43.3	gpu_ms_s=60.9	app_mW=18.5	Minstr_s=66.7	foot_MB=307.6	foot_change_MB=0.0156
+STRESS	page.buttons opens	wall_ms=197.6
+STRESS	page.buttons open, left alone	seconds=1.2005	app_cpu_pct=2.6585	ws_cpu_pct=54.1	gpu_ms_s=126.9	app_mW=15.4	Minstr_s=65.6	foot_MB=327.0	foot_change_MB=0.0625
+STRESS	page.buttons window closed	seconds=1.2001	app_cpu_pct=2.2673	ws_cpu_pct=44.2	gpu_ms_s=61.8	app_mW=18.4	Minstr_s=67.8	foot_MB=327.0	foot_change_MB=0.0156
+STRESS	page.battery opens	wall_ms=374.1
+STRESS	page.battery open, left alone	seconds=1.2003	app_cpu_pct=2.2735	ws_cpu_pct=35.0	gpu_ms_s=65.3	app_mW=20.6	Minstr_s=66.8	foot_MB=369.4	foot_change_MB=-221.3
+STRESS	page.battery window closed	seconds=1.2004	app_cpu_pct=1.4701	ws_cpu_pct=30.0	gpu_ms_s=57.1	app_mW=34.8	Minstr_s=68.4	foot_MB=369.4	foot_change_MB=0.0156
+STRESS	page.shortcuts opens	wall_ms=122.5
+STRESS	page.shortcuts open, left alone	seconds=1.2005	app_cpu_pct=1.7780	ws_cpu_pct=41.6	gpu_ms_s=140.5	app_mW=38.3	Minstr_s=69.0	foot_MB=381.4	foot_change_MB=0.0469
+STRESS	page.shortcuts window closed	seconds=1.2001	app_cpu_pct=1.5234	ws_cpu_pct=28.3	gpu_ms_s=74.5	app_mW=36.2	Minstr_s=71.8	foot_MB=381.4	foot_change_MB=-0.0938
+STRESS	page.about opens	wall_ms=123.6
+STRESS	page.about open, left alone	seconds=1.2003	app_cpu_pct=1.6742	ws_cpu_pct=26.7	gpu_ms_s=65.5	app_mW=37.2	Minstr_s=69.7	foot_MB=392.0	foot_change_MB=-2.9375
+STRESS	page.about window closed	seconds=1.2001	app_cpu_pct=2.0566	ws_cpu_pct=41.7	gpu_ms_s=83.7	app_mW=44.4	Minstr_s=73.3	foot_MB=392.6	foot_change_MB=0.5625
+STRESS	page.whatsNew opens	wall_ms=385.0
+STRESS	page.whatsNew open, left alone	seconds=1.2002	app_cpu_pct=2.2773	ws_cpu_pct=48.3	gpu_ms_s=155.8	app_mW=49.1	Minstr_s=84.3	foot_MB=441.9	foot_change_MB=-0.3438
+STRESS	page.whatsNew window closed	seconds=1.2005	app_cpu_pct=2.0316	ws_cpu_pct=40.0	gpu_ms_s=80.8	app_mW=44.8	Minstr_s=75.6	foot_MB=442.0	foot_change_MB=0.0781
+STRESS	search.typing 200 keys	seconds=1.8809	app_cpu_pct=57.0	ws_cpu_pct=45.7	gpu_ms_s=84.1	app_mW=1687.8	Minstr_s=3405.7	foot_MB=213.3	foot_change_MB=-28.5
+STRESS	search.longest key	wall_ms=60.5
+STRESS	pages.switched 100 times	seconds=12.4	app_cpu_pct=88.2	ws_cpu_pct=55.4	gpu_ms_s=143.3	app_mW=3317.0	Minstr_s=7803.0	foot_MB=804.3	foot_change_MB=353.2
+STRESS	pages.longest switch	wall_ms=237.7

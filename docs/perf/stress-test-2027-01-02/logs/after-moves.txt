@@ -1,0 +1,41 @@
+Another instance of SwiftPM (PID: 74171) is already running using 'mac/.build', waiting until that process has finished execution...Test Suite 'Selected tests' started at 2027-01-02 16:44:52.272.
+Test Suite 'PointerColorsTests.xctest' started at 2027-01-02 16:44:52.273.
+Test Suite 'StressMovesTests' started at 2027-01-02 16:44:52.273.
+Test Case '-[PointerColorsTests.StressMovesTests testAutomaticPairs]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testAutomaticPairs]' passed (8.367 seconds).
+Test Case '-[PointerColorsTests.StressMovesTests testBatteryLabel]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testBatteryLabel]' passed (4.157 seconds).
+Test Case '-[PointerColorsTests.StressMovesTests testHighlight]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testHighlight]' passed (8.709 seconds).
+Test Case '-[PointerColorsTests.StressMovesTests testHighlightWithAPairForEachDisplay]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testHighlightWithAPairForEachDisplay]' passed (4.228 seconds).
+Test Case '-[PointerColorsTests.StressMovesTests testHoverFocus]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testHoverFocus]' passed (4.178 seconds).
+Test Case '-[PointerColorsTests.StressMovesTests testNothingOn]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testNothingOn]' passed (8.321 seconds).
+Test Case '-[PointerColorsTests.StressMovesTests testTheHoleFollowsWhileAPulseFades]' started.
+Test Case '-[PointerColorsTests.StressMovesTests testTheHoleFollowsWhileAPulseFades]' passed (4.539 seconds).
+Test Suite 'StressMovesTests' passed at 2027-01-02 16:45:34.773.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 42.499 (42.500) seconds
+Test Suite 'PointerColorsTests.xctest' passed at 2027-01-02 16:45:34.773.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 42.499 (42.501) seconds
+Test Suite 'Selected tests' passed at 2027-01-02 16:45:34.774.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 42.499 (42.501) seconds
+STRESS	moves.a pair for each display at 125 Hz	moves_s=100.7	app_cpu_pct=1.3207	kinstr_move=609.6	app_mW=35.1
+STRESS	moves.a pair for each display at 1000 Hz	moves_s=767.2	app_cpu_pct=6.4950	kinstr_move=549.0	app_mW=192.1
+STRESS	moves.a pair for each display and app at 125 Hz	moves_s=91.3	app_cpu_pct=1.1126	kinstr_move=635.4	app_mW=31.9
+STRESS	moves.a pair for each display and app at 1000 Hz	moves_s=686.6	app_cpu_pct=7.0455	kinstr_move=636.9	app_mW=205.0
+STRESS	moves.battery label under the pointer at 125 Hz	moves_s=177.3	app_cpu_pct=8.7867	kinstr_move=1760.4	app_mW=111.7
+STRESS	moves.battery label under the pointer at 1000 Hz	moves_s=1047.3	app_cpu_pct=32.0	kinstr_move=1896.2	app_mW=911.2
+STRESS	moves.click pulses and laser on, nothing drawn at 125 Hz	moves_s=1165.8	app_cpu_pct=0.3618	kinstr_move=7.0479	app_mW=2.1842
+STRESS	moves.click pulses and laser on, nothing drawn at 1000 Hz	moves_s=542.5	app_cpu_pct=3.3548	kinstr_move=99.4	app_mW=2.9211
+STRESS	moves.ring around the pointer at 125 Hz	moves_s=80.6	app_cpu_pct=7.9739	kinstr_move=1715.8	app_mW=19.6
+STRESS	moves.ring around the pointer at 1000 Hz	moves_s=627.9	app_cpu_pct=14.8	kinstr_move=1574.5	app_mW=352.7
+STRESS	moves.highlight on, nothing drawn, and a pair for each display at 125 Hz	moves_s=92.6	app_cpu_pct=2.9302	kinstr_move=640.9	app_mW=6.5002
+STRESS	moves.highlight on, nothing drawn, and a pair for each display at 1000 Hz	moves_s=699.2	app_cpu_pct=8.0807	kinstr_move=607.4	app_mW=133.4
+STRESS	moves.hover focus at 125 Hz	moves_s=117.3	app_cpu_pct=1.9793	kinstr_move=324.2	app_mW=2.6021
+STRESS	moves.hover focus at 1000 Hz	moves_s=592.6	app_cpu_pct=14.3	kinstr_move=460.8	app_mW=13.8
+STRESS	moves.nothing on at 125 Hz	moves_s=100.6	app_cpu_pct=0.5827	kinstr_move=79.2	app_mW=0.6193
+STRESS	moves.nothing on at 1000 Hz	moves_s=736.7	app_cpu_pct=3.2862	kinstr_move=73.2	app_mW=2.8299
+STRESS	moves.one listening tap on its own thread at 125 Hz	moves_s=95.9	app_cpu_pct=1.1582	kinstr_move=253.1	app_mW=1.7316
+STRESS	moves.one listening tap on its own thread at 1000 Hz	moves_s=650.8	app_cpu_pct=8.6393	kinstr_move=272.7	app_mW=14.6

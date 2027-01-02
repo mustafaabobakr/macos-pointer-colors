@@ -1,0 +1,12 @@
+Real app, Automation page picked through accessibility, then the window closed. 5 to 8 s a reading, Mac in use.
+copy        state        cpu    M instructions/s  mW   moves+scrolls/s  page switch confirmed
+0.11.2      closed      16.8%   -                 15   -                yes (running for 15 h)
+0.11.2      page open   12.1%   534               152  6                yes (screenshot)
+0.11.2      closed      13.6%   297               21   31               yes (screenshot)
+0.11.2      page open    8.5%   318               64   65               yes
+0.11.2      closed      18.2%   530               54   73               yes
+29fe6e3     page open    1.0%   -                 8    -                yes
+29fe6e3     closed       2.8%   -                 13   -                yes
+29fe6e3     page open    2.5%   93                25   28               yes
+29fe6e3     closed       1.7%   44                4    20               yes
+Left out: one round of each copy where the page had not switched, and a reading taken while Smart zoom was on.

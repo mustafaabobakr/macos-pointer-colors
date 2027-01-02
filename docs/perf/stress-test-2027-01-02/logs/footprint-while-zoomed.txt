@@ -1,0 +1,52 @@
+======================================================================
+PointerColors [18990]: 64-bit    Footprint: 766 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+ 508 MB        0 B          0 B         80    Owned physical footprint (unmapped) (graphics)
+ 113 MB        0 B          0 B         50    Malloc Small
+  96 MB        0 B          0 B         74    IOSurface
+  17 MB        0 B          0 B         60    Untagged
+9648 KB        0 B          0 B        149    Owned physical footprint (unmapped)
+5120 KB        0 B          0 B        284    CoreAnimation
+3883 KB        0 B          0 B       1069    __DATA
+3440 KB        0 B          0 B        107    IOAccelerator (graphics)
+2617 KB        0 B          0 B       1046    __DATA_DIRTY
+1872 KB        0 B          0 B         14    Malloc Metadata
+1100 KB        0 B          0 B        573    __AUTH
+ 785 KB        0 B          0 B          1    page table
+ 752 KB        0 B          0 B          9    CoreUI Image Data
+ 672 KB        0 B          0 B          1    Dispatch Continuations
+ 448 KB        0 B          0 B         18    Stack
+ 330 KB        0 B          0 B       2798    unused dyld shared cache area
+ 288 KB        0 B          0 B          3    CG Raster Data
+ 272 KB        0 B          0 B          1    Malloc Tiny
+ 256 KB        0 B          0 B          2    Accelerate Framework
+ 144 KB        0 B          0 B          5    CG Image
+ 112 KB        0 B          0 B          7    CoreGraphics
+ 112 KB        0 B          0 B          4    __TPRO_CONST
+  96 KB        0 B          0 B          1    CoreImage
+  96 KB        0 B          0 B          9    IOKit
+  80 KB        0 B          0 B          3    OS Alloc Once
+  64 KB        0 B          0 B          2    IOAccelerator
+  53 KB        0 B          0 B          1    __OBJC_RW
+  48 KB        0 B          0 B          1    Activity Tracing
+  48 KB        0 B          0 B          3    ColorSync
+  16 KB      96 KB          0 B       1120    __DATA_CONST
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    Foundation
+    0 B    4992 KB          0 B         46    mapped file
+    0 B    1840 KB          0 B       1207    __TEXT
+    0 B      16 KB          0 B          4    __LINKEDIT
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1109    __AUTH_CONST
+    ---        ---          ---        ---    ---
+ 766 MB    6944 KB          0 B       9868    TOTAL
+
+Auxiliary data:
+    phys_footprint: 766 MB
+    phys_footprint_peak: 1002 MB
+

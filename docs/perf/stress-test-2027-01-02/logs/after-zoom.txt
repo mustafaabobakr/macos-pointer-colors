@@ -1,0 +1,37 @@
+Test Suite 'Selected tests' started at 2027-01-02 16:42:06.074.
+Test Suite 'PointerColorsTests.xctest' started at 2027-01-02 16:42:06.075.
+Test Suite 'StressZoomTests' started at 2027-01-02 16:42:06.075.
+Test Case '-[PointerColorsTests.StressZoomTests testEachWayToEnlarge]' started.
+Test Case '-[PointerColorsTests.StressZoomTests testEachWayToEnlarge]' passed (16.815 seconds).
+Test Case '-[PointerColorsTests.StressZoomTests testWhereZoomMemoryGoes]' started.
+Test Case '-[PointerColorsTests.StressZoomTests testWhereZoomMemoryGoes]' passed (10.026 seconds).
+Test Case '-[PointerColorsTests.StressZoomTests testZoomGeometryAtFullSpeed]' started.
+Test Case '-[PointerColorsTests.StressZoomTests testZoomGeometryAtFullSpeed]' passed (0.002 seconds).
+Test Suite 'StressZoomTests' passed at 2027-01-02 16:42:32.918.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 26.842 (26.843) seconds
+Test Suite 'PointerColorsTests.xctest' passed at 2027-01-02 16:42:32.918.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 26.842 (26.843) seconds
+Test Suite 'Selected tests' passed at 2027-01-02 16:42:32.918.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 26.842 (26.844) seconds
+STRESS	zoom.sharp before	metal_MB=0.4688	foot_MB=141.6
+STRESS	zoom.sharp 2x, 60 frames a second	seconds=2.1612	app_cpu_pct=10.5	ws_cpu_pct=26.4	gpu_ms_s=348.1	app_mW=35.1	Minstr_s=189.0	foot_MB=544.2	foot_change_MB=402.6
+STRESS	zoom.sharp while drawing	metal_MB=352.4	foot_MB=544.3	peak_MB=544.3
+STRESS	zoom.sharp nothing new to draw	seconds=1.0006	app_cpu_pct=3.1717	ws_cpu_pct=7.9954	gpu_ms_s=13.5	app_mW=11.5	Minstr_s=62.9	foot_MB=238.3	foot_change_MB=-305.9
+STRESS	zoom.sharp 2 s after	metal_MB=194.2	foot_MB=178.4
+STRESS	zoom.sharper before	metal_MB=162.6	foot_MB=178.5
+STRESS	zoom.sharper 2x, 60 frames a second	seconds=2.1445	app_cpu_pct=9.2297	ws_cpu_pct=26.1	gpu_ms_s=353.0	app_mW=27.0	Minstr_s=164.1	foot_MB=579.8	foot_change_MB=401.3
+STRESS	zoom.sharper while drawing	metal_MB=352.4	foot_MB=579.8	peak_MB=579.8
+STRESS	zoom.sharper nothing new to draw	seconds=1.0003	app_cpu_pct=2.6981	ws_cpu_pct=17.0	gpu_ms_s=10.0	app_mW=14.4	Minstr_s=63.2	foot_MB=273.7	foot_change_MB=-306.2
+STRESS	zoom.sharper 2 s after	metal_MB=194.2	foot_MB=211.5
+STRESS	zoom.metalFX before	metal_MB=162.6	foot_MB=211.6
+STRESS	zoom.metalFX 2x, 60 frames a second	seconds=2.2049	app_cpu_pct=12.6	ws_cpu_pct=27.2	gpu_ms_s=394.9	app_mW=32.3	Minstr_s=220.0	foot_MB=816.8	foot_change_MB=605.1
+STRESS	zoom.metalFX while drawing	metal_MB=360.0	foot_MB=816.8	peak_MB=816.8
+STRESS	zoom.metalFX nothing new to draw	seconds=1.0001	app_cpu_pct=2.7955	ws_cpu_pct=9.9990	gpu_ms_s=9.6794	app_mW=11.1	Minstr_s=63.7	foot_MB=816.6	foot_change_MB=-0.1406
+STRESS	zoom.metalFX 2 s after	metal_MB=128.9	foot_MB=254.3
+STRESS	zoom.memory lanczos only, 1 at once	foot_change_MB=274.0	most_MB=274.0	metal_change_MB=66.0
+STRESS	zoom.memory lanczos only, 3 at once	foot_change_MB=342.6	most_MB=342.6	metal_change_MB=132.0
+STRESS	zoom.memory lanczos + sharpen, 1 at once	foot_change_MB=342.2	most_MB=342.2	metal_change_MB=0.0000
+STRESS	zoom.memory lanczos + sharpen, 3 at once	foot_change_MB=666.5	most_MB=666.5	metal_change_MB=324.0
+STRESS	zoom.memory metalFX + sharpen, 1 at once	foot_change_MB=515.3	most_MB=515.3	metal_change_MB=72.8
+STRESS	zoom.memory metalFX + sharpen, 3 at once	foot_change_MB=729.7	most_MB=729.7	metal_change_MB=72.8
+STRESS	zoom.geometry for one frame	wall_ms=0.0000	cpu_ms=0.0000	Minstr=0.0002	energy_mJ=0.0000

@@ -1,0 +1,105 @@
+==================
+WARNING: ThreadSanitizer: data race (pid=95876)
+  Read of size 1 at 0x0001028b4498 by thread T2:
+    #0 closure #1 in closure #1 in SystemPointer.reapplyOversizedScale(_:) <null> (check:arm64+0x10000518c)
+    #1 partial apply for closure #1 in closure #1 in SystemPointer.reapplyOversizedScale(_:) <null> (check:arm64+0x1000060e4)
+    #2 thunk for @escaping @callee_guaranteed () -> () <null> (check:arm64+0x10000530c)
+    #3 __tsan::dispatch_callback_wrap(void*) <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x8cd94)
+    #4 _dispatch_client_callout <null> (libdispatch.dylib:arm64e+0x1b59c)
+
+  Previous write of size 1 at 0x0001028b4498 by main thread:
+    #0 SystemPointer.showPressed(_:) <null> (check:arm64+0x1000053a8)
+    #1 main <null> (check:arm64+0x1000014a0)
+
+  Location is global 'static SystemPointer.pressedFrom' at 0x0001028b4498 (check+0x100018498)
+
+  Thread T2 (tid=56243461, running) is a GCD worker thread
+
+SUMMARY: ThreadSanitizer: data race (check:arm64+0x10000518c) in closure #1 in closure #1 in SystemPointer.reapplyOversizedScale(_:)+0x124
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=95876)
+  Write of size 8 at 0x0001028b4440 by main thread:
+    #0 SystemPointer.setScale(_:) <null> (check:arm64+0x100004558)
+    #1 main <null> (check:arm64+0x10000150c)
+
+  Previous write of size 8 at 0x0001028b4440 by thread T1:
+    #0 closure #1 in SystemPointer.reapplyOversizedScale(_:) <null> (check:arm64+0x100004bfc)
+    #1 partial apply for closure #1 in SystemPointer.reapplyOversizedScale(_:) <null> (check:arm64+0x100005f08)
+    #2 thunk for @escaping @callee_guaranteed () -> () <null> (check:arm64+0x10000530c)
+    #3 __tsan::invoke_and_release_block(void*) <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x8cf98)
+    #4 _dispatch_client_callout <null> (libdispatch.dylib:arm64e+0x1b59c)
+
+  As if synchronized via sleep:
+    #0 usleep <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x31cd0)
+    #1 main <null> (check:arm64+0x1000014e8)
+
+  Location is global 'static SystemPointer.oversizedScale' at 0x0001028b4440 (check+0x100018440)
+
+  Thread T1 (tid=56243459, running) is a GCD worker thread
+
+SUMMARY: ThreadSanitizer: data race (check:arm64+0x100004558) in SystemPointer.setScale(_:)+0x328
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=95876)
+  Write of size 1 at 0x0001028b4448 by main thread:
+    #0 SystemPointer.setScale(_:) <null> (check:arm64+0x10000456c)
+    #1 main <null> (check:arm64+0x10000150c)
+
+  Previous write of size 1 at 0x0001028b4448 by thread T1:
+    #0 closure #1 in SystemPointer.reapplyOversizedScale(_:) <null> (check:arm64+0x100004c10)
+    #1 partial apply for closure #1 in SystemPointer.reapplyOversizedScale(_:) <null> (check:arm64+0x100005f08)
+    #2 thunk for @escaping @callee_guaranteed () -> () <null> (check:arm64+0x10000530c)
+    #3 __tsan::invoke_and_release_block(void*) <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x8cf98)
+    #4 _dispatch_client_callout <null> (libdispatch.dylib:arm64e+0x1b59c)
+
+  As if synchronized via sleep:
+    #0 usleep <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x31cd0)
+    #1 main <null> (check:arm64+0x1000014e8)
+
+  Location is global 'static SystemPointer.oversizedScale' at 0x0001028b4448 (check+0x100018448)
+
+  Thread T1 (tid=56243459, running) is a GCD worker thread
+
+SUMMARY: ThreadSanitizer: data race (check:arm64+0x10000456c) in SystemPointer.setScale(_:)+0x33c
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=95876)
+  Write of size 8 at 0x0001028b4440 by thread T2:
+    #0 closure #1 in SystemPointer.reapplyOversizedScale(_:) <null> (check:arm64+0x100004bfc)
+    #1 partial apply for closure #1 in SystemPointer.reapplyOversizedScale(_:) <null> (check:arm64+0x100005f08)
+    #2 thunk for @escaping @callee_guaranteed () -> () <null> (check:arm64+0x10000530c)
+    #3 __tsan::invoke_and_release_block(void*) <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x8cf98)
+    #4 _dispatch_client_callout <null> (libdispatch.dylib:arm64e+0x1b59c)
+
+  Previous write of size 8 at 0x0001028b4440 by main thread:
+    #0 SystemPointer.setScale(_:) <null> (check:arm64+0x100004744)
+    #1 main <null> (check:arm64+0x100001828)
+
+  Location is global 'static SystemPointer.oversizedScale' at 0x0001028b4440 (check+0x100018440)
+
+  Thread T2 (tid=56243461, running) is a GCD worker thread
+
+SUMMARY: ThreadSanitizer: data race (check:arm64+0x100004bfc) in closure #1 in SystemPointer.reapplyOversizedScale(_:)+0x1d8
+==================
+==================
+WARNING: ThreadSanitizer: data race (pid=95876)
+  Write of size 1 at 0x0001028b4448 by thread T2:
+    #0 closure #1 in SystemPointer.reapplyOversizedScale(_:) <null> (check:arm64+0x100004c10)
+    #1 partial apply for closure #1 in SystemPointer.reapplyOversizedScale(_:) <null> (check:arm64+0x100005f08)
+    #2 thunk for @escaping @callee_guaranteed () -> () <null> (check:arm64+0x10000530c)
+    #3 __tsan::invoke_and_release_block(void*) <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x8cf98)
+    #4 _dispatch_client_callout <null> (libdispatch.dylib:arm64e+0x1b59c)
+
+  Previous write of size 1 at 0x0001028b4448 by main thread:
+    #0 SystemPointer.setScale(_:) <null> (check:arm64+0x100004758)
+    #1 main <null> (check:arm64+0x100001828)
+
+  Location is global 'static SystemPointer.oversizedScale' at 0x0001028b4448 (check+0x100018448)
+
+  Thread T2 (tid=56243461, running) is a GCD worker thread
+
+SUMMARY: ThreadSanitizer: data race (check:arm64+0x100004c10) in closure #1 in SystemPointer.reapplyOversizedScale(_:)+0x1ec
+==================
+size jumped back up after picking a pair: 60 of 60
+ThreadSanitizer: reported 5 warnings

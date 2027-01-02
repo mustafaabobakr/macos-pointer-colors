@@ -1,0 +1,61 @@
+Test Suite 'Selected tests' started at 2027-01-02 15:30:33.450.
+Test Suite 'PointerColorsTests.xctest' started at 2027-01-02 15:30:33.451.
+Test Suite 'StressOverlayTests' started at 2027-01-02 15:30:33.451.
+Test Case '-[PointerColorsTests.StressOverlayTests testBatteryLabelShownAgainAndAgain]' started.
+Test Case '-[PointerColorsTests.StressOverlayTests testBatteryLabelShownAgainAndAgain]' passed (2.235 seconds).
+Test Case '-[PointerColorsTests.StressOverlayTests testClickStorm]' started.
+Test Case '-[PointerColorsTests.StressOverlayTests testClickStorm]' passed (36.757 seconds).
+Test Case '-[PointerColorsTests.StressOverlayTests testLaserStrokeGrowsLonger]' started.
+Test Case '-[PointerColorsTests.StressOverlayTests testLaserStrokeGrowsLonger]' passed (8.245 seconds).
+Test Case '-[PointerColorsTests.StressOverlayTests testLocatorOverAndOver]' started.
+Test Case '-[PointerColorsTests.StressOverlayTests testLocatorOverAndOver]' passed (3.400 seconds).
+Test Case '-[PointerColorsTests.StressOverlayTests testPointerSizeSteps]' started.
+Test Case '-[PointerColorsTests.StressOverlayTests testPointerSizeSteps]' passed (6.912 seconds).
+Test Case '-[PointerColorsTests.StressOverlayTests testSettingsStorm]' started.
+Test Case '-[PointerColorsTests.StressOverlayTests testSettingsStorm]' passed (1.264 seconds).
+Test Case '-[PointerColorsTests.StressOverlayTests testWindowsRebuiltFiftyTimes]' started.
+Test Case '-[PointerColorsTests.StressOverlayTests testWindowsRebuiltFiftyTimes]' passed (2.725 seconds).
+Test Suite 'StressOverlayTests' passed at 2027-01-02 15:31:34.990.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 61.538 (61.539) seconds
+Test Suite 'PointerColorsTests.xctest' passed at 2027-01-02 15:31:34.990.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 61.538 (61.539) seconds
+Test Suite 'Selected tests' passed at 2027-01-02 15:31:34.990.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 61.538 (61.540) seconds
+STRESS	label.shown again x300	seconds=1.2294	app_cpu_pct=45.9	ws_cpu_pct=50.4	gpu_ms_s=87.3	app_mW=1003.6	Minstr_s=2300.4	foot_MB=61.6	foot_change_MB=43.5
+STRESS	label.after	foot_MB=61.7	windows=1.0000
+STRESS	clicks.ring before	seconds=1.0002	app_cpu_pct=3.0819	ws_cpu_pct=37.0	gpu_ms_s=62.3	app_mW=26.2	Minstr_s=95.4	foot_MB=49.3	foot_change_MB=0.0156
+STRESS	clicks.ring 20 a second	seconds=3.0266	app_cpu_pct=3.9431	ws_cpu_pct=40.6	gpu_ms_s=119.5	app_mW=41.6	Minstr_s=121.3	foot_MB=42.3	foot_change_MB=-4.8438
+STRESS	clicks.ring just after	seconds=1.0005	app_cpu_pct=3.0550	ws_cpu_pct=44.0	gpu_ms_s=105.8	app_mW=29.5	Minstr_s=90.4	foot_MB=42.3	foot_change_MB=0.0312
+STRESS	clicks.ring faded	seconds=1.0000	app_cpu_pct=3.8373	ws_cpu_pct=49.0	gpu_ms_s=162.0	app_mW=46.6	Minstr_s=123.1	foot_MB=35.0	foot_change_MB=0.0312
+STRESS	clicks.ripple before	seconds=1.0003	app_cpu_pct=3.0967	ws_cpu_pct=39.0	gpu_ms_s=65.6	app_mW=29.1	Minstr_s=90.6	foot_MB=31.3	foot_change_MB=-0.0156
+STRESS	clicks.ripple 20 a second	seconds=3.0210	app_cpu_pct=4.4946	ws_cpu_pct=42.7	gpu_ms_s=130.8	app_mW=50.9	Minstr_s=159.4	foot_MB=31.3	foot_change_MB=-0.0156
+STRESS	clicks.ripple just after	seconds=1.0009	app_cpu_pct=3.4384	ws_cpu_pct=47.0	gpu_ms_s=124.2	app_mW=40.7	Minstr_s=117.9	foot_MB=31.4	foot_change_MB=0.0469
+STRESS	clicks.ripple faded	seconds=1.0010	app_cpu_pct=2.6146	ws_cpu_pct=35.0	gpu_ms_s=83.3	app_mW=29.6	Minstr_s=88.8	foot_MB=31.7	foot_change_MB=0.0156
+STRESS	clicks.frost before	seconds=1.0003	app_cpu_pct=3.6316	ws_cpu_pct=47.0	gpu_ms_s=51.5	app_mW=17.1	Minstr_s=79.9	foot_MB=31.4	foot_change_MB=0.0312
+STRESS	clicks.frost 20 a second	seconds=3.0301	app_cpu_pct=4.4526	ws_cpu_pct=74.9	gpu_ms_s=456.6	app_mW=92.3	Minstr_s=254.3	foot_MB=32.5	foot_change_MB=1.3438
+STRESS	clicks.frost just after	seconds=1.0004	app_cpu_pct=3.4696	ws_cpu_pct=52.0	gpu_ms_s=280.2	app_mW=34.4	Minstr_s=114.1	foot_MB=32.6	foot_change_MB=0.0312
+STRESS	clicks.frost faded	seconds=1.0034	app_cpu_pct=3.0800	ws_cpu_pct=50.8	gpu_ms_s=142.5	app_mW=34.4	Minstr_s=81.8	foot_MB=33.0	foot_change_MB=0.0312
+STRESS	clicks.bokeh before	seconds=1.0004	app_cpu_pct=3.0798	ws_cpu_pct=39.0	gpu_ms_s=81.2	app_mW=25.2	Minstr_s=90.4	foot_MB=32.1	foot_change_MB=-0.0469
+STRESS	clicks.bokeh 20 a second	seconds=3.1264	app_cpu_pct=5.0363	ws_cpu_pct=104.0	gpu_ms_s=276.2	app_mW=121.4	Minstr_s=320.0	foot_MB=32.3	foot_change_MB=0.3125
+STRESS	clicks.bokeh just after	seconds=1.0004	app_cpu_pct=3.1179	ws_cpu_pct=48.0	gpu_ms_s=134.1	app_mW=42.3	Minstr_s=105.0	foot_MB=32.4	foot_change_MB=0.0312
+STRESS	clicks.bokeh faded	seconds=1.0003	app_cpu_pct=3.4059	ws_cpu_pct=40.0	gpu_ms_s=120.6	app_mW=22.5	Minstr_s=90.9	foot_MB=32.7	foot_change_MB=0.0312
+STRESS	laser.classic points=250 at 125 a second	seconds=1.0506	app_cpu_pct=3.5897	ws_cpu_pct=39.0	gpu_ms_s=113.4	app_mW=35.5	Minstr_s=119.8	foot_MB=36.4	foot_change_MB=3.5625
+STRESS	laser.classic one point at 250	wall_ms=0.0434	cpu_ms=0.0488	Minstr=0.4567	energy_mJ=0.0064
+STRESS	laser.classic points=1000 at 125 a second	seconds=1.0799	app_cpu_pct=5.5326	ws_cpu_pct=63.0	gpu_ms_s=247.8	app_mW=31.9	Minstr_s=182.5	foot_MB=51.2	foot_change_MB=13.7
+STRESS	laser.classic one point at 1000	wall_ms=0.0565	cpu_ms=0.0615	Minstr=0.9612	energy_mJ=0.0101
+STRESS	laser.classic points=4000 at 125 a second	seconds=1.1248	app_cpu_pct=8.9274	ws_cpu_pct=79.1	gpu_ms_s=207.6	app_mW=58.3	Minstr_s=407.6	foot_MB=102.9	foot_change_MB=49.0
+STRESS	laser.classic one point at 4000	wall_ms=0.1641	cpu_ms=0.1595	Minstr=3.0028	energy_mJ=1.3778
+STRESS	laser.goodNotes points=250 at 125 a second	seconds=1.1056	app_cpu_pct=7.9832	ws_cpu_pct=79.6	gpu_ms_s=176.4	app_mW=123.5	Minstr_s=425.9	foot_MB=165.0	foot_change_MB=49.8
+STRESS	laser.goodNotes one point at 250	wall_ms=0.4368	cpu_ms=0.3340	Minstr=4.0180	energy_mJ=1.3082
+STRESS	laser.goodNotes points=1000 at 125 a second	seconds=1.1374	app_cpu_pct=9.0725	ws_cpu_pct=106.4	gpu_ms_s=277.5	app_mW=411.2	Minstr_s=1129.7	foot_MB=344.2	foot_change_MB=158.5
+STRESS	laser.goodNotes one point at 1000	wall_ms=0.5474	cpu_ms=0.5502	Minstr=10.0	energy_mJ=2.9431
+STRESS	laser.goodNotes points=4000 at 125 a second	seconds=1.4236	app_cpu_pct=26.8	ws_cpu_pct=108.9	gpu_ms_s=162.1	app_mW=794.6	Minstr_s=3196.3	foot_MB=1012.1	foot_change_MB=614.3
+STRESS	laser.goodNotes one point at 4000	wall_ms=1.6457	cpu_ms=1.6428	Minstr=34.0	energy_mJ=12.3
+STRESS	locator.reveal x40	seconds=2.1134	app_cpu_pct=5.5812	ws_cpu_pct=42.1	gpu_ms_s=116.5	app_mW=18.5	Minstr_s=91.1	foot_MB=1126.8	foot_change_MB=-0.2812
+STRESS	press.nothing	seconds=2.0004	app_cpu_pct=4.1774	ws_cpu_pct=38.0	gpu_ms_s=67.0	app_mW=11.7	Minstr_s=69.2	foot_MB=809.7	foot_change_MB=-317.1
+STRESS	press.60 sizes a second at 2.5	seconds=2.0492	app_cpu_pct=3.2079	ws_cpu_pct=37.6	gpu_ms_s=118.9	app_mW=14.6	Minstr_s=56.8	foot_MB=338.9	foot_change_MB=-91.2
+STRESS	press.size read 500 times a second	seconds=2.5739	app_cpu_pct=3.4280	ws_cpu_pct=31.9	gpu_ms_s=40.3	app_mW=27.9	Minstr_s=89.1	foot_MB=205.7	foot_change_MB=-133.1
+STRESS	settings.slider step	wall_ms=0.9353	cpu_ms=0.2657	Minstr=0.8728	energy_mJ=0.1051
+STRESS	settings.overlay refresh	wall_ms=0.0024	cpu_ms=0.0022	Minstr=0.0179	energy_mJ=0.0016
+STRESS	displays.rebuild x50	seconds=1.3249	app_cpu_pct=17.5	ws_cpu_pct=53.6	gpu_ms_s=93.8	app_mW=395.9	Minstr_s=1067.4	foot_MB=41.7	foot_change_MB=0.0469
+STRESS	displays.old windows still alive	count=0.0000	of=150.0	foot_change_MB=0.0469

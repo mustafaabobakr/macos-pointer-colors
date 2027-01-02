@@ -2,10 +2,10 @@
 
 2027-01-02 · measured at commit `f5a7379` · Release build · Apple M4 Max, macOS 27.3.1, 3 displays (two 4K, one built-in)
 
-**17 of the 18 items are applied** on `perf-report-2027-01-02`, each in a commit of its own. Item 11 is left as it is, because every way found to speed it up
-loses something.
+**17 of the 18 items are applied** and merged into `main` (`79d160c`), each in a commit of its own. Item 11 is left as it is, because every way found to speed
+it up loses something. [What's in this folder](#whats-in-this-folder) lists the images, logs and tools.
 
-![Before and after of every applied fix](perf-report-2027-01-02.png)
+![Before and after of every applied fix](before-after-all-fixes.png)
 
 ## Applied
 
@@ -43,6 +43,22 @@ too. That is why two earlier attempts found nothing to save.
 
 **1, and the test's figures.** The stress test reads 51.5% of a core for item 1; the app itself used 14 to 18%. Read the suite's processor and power figures as comparisons.
 
+## What changed on screen, before and after
+
+Everywhere else the pictures are identical to the pixel. These three are the ones worth looking at.
+
+**Items 6 and 7, the pulses.** Their edges differ by a shade.
+
+![Frost and Bokeh pulses before and after, 8 times closer, and the difference](before-after-pulses.png)
+
+**Item 5, a long laser trail.** A few edge pixels differ while it's drawn, and none once the button is up.
+
+![A long laser trail before and after, while it is drawn and once it is finished](before-after-laser.png)
+
+**Item 1, the pointer location preview.** The same ring, now played by Core Animation.
+
+![The preview's ring before and after at four moments](before-after-locator-ring.png)
+
 ## Left as it is
 
 | # | What was tried | Why not |
@@ -58,7 +74,10 @@ too. That is why two earlier attempts found nothing to save.
 
 ## The proposals, ranked by impact against risk
 
-As written before anything was applied. What was done, and how, is in the tables above.
+As written before anything was applied. What was done, and how, is in the tables above. The "Measured" gains are those of quick trials, so they differ
+from the final figures. Item 1 differs most, 52× here and 10.7× in the end: the trial was read in the test window, the final figure in the app itself.
+
+![Before and after of the trial fixes, none of them applied yet](before-after-trials.png)
 
 | # | Feature / File:Line | Category | Current behavior and measured baseline | Proposed optimization | Gain | Possible break behavior and edge cases | Zero-break verification |
 |---|---|---|---|---|---|---|---|
@@ -120,3 +139,21 @@ nudges the real pointer by a point, and `StressPictureTests` needs `POINTER_STRE
 
 Instruction counts are the steadiest numbers to compare. Window server and graphics times include whatever else is on screen, and CPU percentages
 move with the system's load.
+
+## What's in this folder
+
+| File | What it is |
+|---|---|
+| `stress-report.md` | This report |
+| `before-after-all-fixes.png` | **The final figures**, one row for each result |
+| `before-after-pulses.png`, `before-after-laser.png`, `before-after-locator-ring.png` | The three effects side by side |
+| `before-after-trials.png` | The trials behind the proposals. Nothing was applied yet |
+| `before-after-first-four.png` | Items 1 to 4, measured right after they went in and before the rest |
+| `logs/before-*`, `logs/after-*` | The stress suite before and after items 1 to 4. The lines that start with `STRESS` count |
+| `logs/round2-*` | The same for items 5 and 8 to 18, every commit's test run, the old pictures compared with the new ones, and the data races of item 18 |
+| `logs/round3-*` | Items 6 and 7: graphics time, and the pictures compared |
+| `logs/installed-app-*`, `logs/footprint-*` | The installed 0.11.2 in real use |
+| `logs/automation-page-*`, `logs/zoom-memory-by-step.txt` | Closer looks at items 1 and 17 |
+| `tools/` | The small programs behind the figures the suite can't measure. Each says what it does in its first lines |
+
+The logs are as they were written, apart from the test copy's folder, which was taken out of the paths.

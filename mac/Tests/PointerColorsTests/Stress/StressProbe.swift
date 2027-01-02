@@ -6,7 +6,7 @@ import XCTest
 /// Measures what a stress scenario costs this process, the window server and the graphics chip.
 ///
 /// The stress tests are skipped in a normal test run. Run them in Release, one class at a time so
-/// they don't disturb each other (see docs/perf/stress-report.md):
+/// they don't disturb each other (see docs/perf/stress-test-2027-01-02/stress-report.md):
 ///
 ///     POINTER_STRESS=1 swift test -c release -Xswiftc -enable-testing --filter StressModelTests
 ///

@@ -1,0 +1,17 @@
+Test Suite 'Selected tests' started at 2027-01-02 15:53:36.432.
+Test Suite 'PointerColorsTests.xctest' started at 2027-01-02 15:53:36.432.
+Test Suite 'StressZoomTests' started at 2027-01-02 15:53:36.432.
+Test Case '-[PointerColorsTests.StressZoomTests testWhereZoomMemoryGoes]' started.
+Test Case '-[PointerColorsTests.StressZoomTests testWhereZoomMemoryGoes]' passed (10.094 seconds).
+Test Suite 'StressZoomTests' passed at 2027-01-02 15:53:46.526.
+	 Executed 1 test, with 0 failures (0 unexpected) in 10.094 (10.094) seconds
+Test Suite 'PointerColorsTests.xctest' passed at 2027-01-02 15:53:46.526.
+	 Executed 1 test, with 0 failures (0 unexpected) in 10.094 (10.094) seconds
+Test Suite 'Selected tests' passed at 2027-01-02 15:53:46.526.
+	 Executed 1 test, with 0 failures (0 unexpected) in 10.094 (10.095) seconds
+STRESS	zoom.memory lanczos only, 1 at once	foot_change_MB=275.1	most_MB=275.1	metal_change_MB=66.1
+STRESS	zoom.memory lanczos only, 3 at once	foot_change_MB=342.7	most_MB=342.7	metal_change_MB=132.0
+STRESS	zoom.memory lanczos + sharpen, 1 at once	foot_change_MB=342.4	most_MB=342.4	metal_change_MB=0.0000
+STRESS	zoom.memory lanczos + sharpen, 3 at once	foot_change_MB=666.5	most_MB=666.5	metal_change_MB=324.0
+STRESS	zoom.memory metalFX + sharpen, 1 at once	foot_change_MB=518.3	most_MB=518.3	metal_change_MB=73.5
+STRESS	zoom.memory metalFX + sharpen, 3 at once	foot_change_MB=729.8	most_MB=729.8	metal_change_MB=72.8

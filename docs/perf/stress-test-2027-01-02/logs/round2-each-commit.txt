@@ -1,0 +1,12 @@
+70461b5 fix(pointer): share the live sizes between threads through a l | Build complete!  | Executed 357 tests, 0 failures swift-testing 56 tests in 12 suites passed after 2.229 seconds. 
+ed03ec1 perf(pointer): don't ask whether the app may write right after | Build complete!  | Executed 357 tests, 0 failures swift-testing 56 tests in 12 suites passed after 1.990 seconds. 
+4cbacc3 perf(menu): let the size slider update only what shows the siz | Build complete!  | Executed 357 tests, 0 failures swift-testing 56 tests in 12 suites passed after 1.997 seconds. 
+e4cc8e6 perf(hover-focus): don't make mouse moves wait for the app | Build complete!  | Executed 359 tests, 0 failures swift-testing 58 tests in 12 suites passed after 2.008 seconds. 
+2f803df perf(zoom): hook into the mouse only while a display is zoomed | Build complete!  | Executed 359 tests, 0 failures swift-testing 58 tests in 12 suites passed after 2.036 seconds. 
+9f46578 perf(battery-label): hear each move once | Build complete!  | Executed 359 tests, 0 failures swift-testing 58 tests in 12 suites passed after 2.016 seconds. 
+2d85328 perf(automation): watch for display changes off the main threa | Build complete!  | Executed 359 tests, 0 failures swift-testing 63 tests in 13 suites passed after 1.956 seconds. 
+04009f5 perf(laser): draw only the newest stretch of a long trail agai | Build complete!  | Executed 359 tests, 0 failures swift-testing 64 tests in 13 suites passed after 2.017 seconds. 
+b5af894 perf(zoom): sharpen in strips, so the blur's work pictures sta | Build complete!  | Executed 359 tests, 0 failures swift-testing 65 tests in 13 suites passed after 2.063 seconds. 
+45286a9 perf(battery): save a check that changes no level in a small f | Build complete!  | Executed 360 tests, 0 failures swift-testing 71 tests in 14 suites passed after 2.068 seconds. 
+b69ab6a test(perf): cross displays, zoom and lose Accessibility for re | Build complete!  | Executed 366 tests, 0 failures swift-testing 71 tests in 14 suites passed after 2.035 seconds. 
+803ac87 perf(preferences): make hidden rows after the page is up | Build complete!  | Executed 368 tests, 0 failures swift-testing 73 tests in 15 suites passed after 2.075 seconds. 
