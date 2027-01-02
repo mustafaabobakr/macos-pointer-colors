@@ -136,9 +136,14 @@ final class Automation {
     /// The pair chosen for all displays.
     @ObservationIgnored private let mainPairID: () -> String?
     @ObservationIgnored private var displayTimer: Timer?
+    /// Hears the moves with Accessibility; without it, the monitors do.
+    @ObservationIgnored private var moveWatcher: PointerMoveWatcher?
+    @ObservationIgnored private let moveFilter = PointerMoveFilter()
     @ObservationIgnored private var pointerMonitors: [Any] = []
     /// The frame of the display the pointer was last seen on, so most mouse moves end at one rect test.
-    @ObservationIgnored private var lastScreenFrame: NSRect?
+    @ObservationIgnored private var lastScreenFrame: NSRect? {
+        didSet { moveFilter.setDisplay(lastScreenFrame.map(Self.eventFrame)) }
+    }
     /// The displays as last read, to tell a real change from a brightness fade.
     @ObservationIgnored private var screenLayout = ScreenLayout.current
 
@@ -286,12 +291,32 @@ final class Automation {
         guard followsRealPointer else { lastDisplayID = displays.first?.id; return }
         // Deferred: running it during init would call back into the model before it holds this object.
         DispatchQueue.main.async { [weak self] in self?.pointerMoved() }
-        startPointerMonitors()
+        moveFilter.setInterval(followsPointerApp ? Self.hoverInterval : nil)
+        hearMoves()
         // Fallback for changes that send no mouse events, such as a warp by another app or a window
         // moving under a still pointer.
         displayTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pointerMoved() }
+            MainActor.assumeIsolated {
+                self?.hearMoves()
+                self?.pointerMoved()
+            }
         }
+    }
+
+    /// Hears moves through a tap on a thread of its own, which wakes the app only for the ones that matter. Without
+    /// Accessibility, or once it's taken away, the monitors hear them instead, each one on the main thread.
+    private func hearMoves() {
+        if moveWatcher?.isRunning != true {
+            moveWatcher = PointerMoveWatcher(filter: moveFilter) { [weak self] in self?.pointerMoved() }
+        }
+        guard moveWatcher == nil else { return stopPointerMonitors() }
+        if pointerMonitors.isEmpty { startPointerMonitors() }
+    }
+
+    /// A screen's frame in event coordinates, which run down from the main display's top left. It holds the same points: the
+    /// pointer's own rect test counts a display's top edge and not its bottom one, as a rect in these coordinates does.
+    static func eventFrame(_ frame: NSRect) -> CGRect {
+        CGRect(x: frame.minX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - frame.maxY, width: frame.width, height: frame.height)
     }
 
     private func stopPointerTracking() {
@@ -299,12 +324,17 @@ final class Automation {
         displayTimer = nil
         hoverFollowUpTimer?.cancel()
         hoverFollowUpTimer = nil
-        pointerMonitors.forEach(NSEvent.removeMonitor)
-        pointerMonitors = []
+        moveWatcher = nil
+        stopPointerMonitors()
         lastDisplayID = nil
         lastScreenFrame = nil
         hoveredWindow = nil
         hoveredBundleID = nil
+    }
+
+    private func stopPointerMonitors() {
+        pointerMonitors.forEach(NSEvent.removeMonitor)
+        pointerMonitors = []
     }
 
     /// Follows the pointer as it moves, so a display or app change is applied the moment it happens.
@@ -320,7 +350,7 @@ final class Automation {
         pointerMonitors = [global, local].compactMap { $0 }
     }
 
-    /// Runs on every mouse move, so it stays cheap: a window-number lookup and a rect test until
+    /// Without Accessibility it runs on every mouse move, so it stays cheap: a window-number lookup and a rect test until
     /// the pointer reaches another app's window or another display.
     private func pointerMoved() {
         let displayChanged = updatePointerDisplay()
@@ -340,22 +370,30 @@ final class Automation {
     private func hoverCheckIsDue() -> Bool {
         scheduleHoverFollowUp()
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastHoverCheck >= 0.05 else { return false }
+        guard now - lastHoverCheck >= Self.hoverInterval else { return false }
         lastHoverCheck = now
+        moveFilter.looked(at: now)
         return true
     }
 
-    private func scheduleHoverFollowUp() {
+    nonisolated private static let hoverInterval: TimeInterval = 0.05
+    /// The pointer has stopped once no move has come for this long.
+    nonisolated private static let hoverRest: TimeInterval = 0.08
+
+    private func scheduleHoverFollowUp(after delay: TimeInterval = hoverRest) {
         let timer = hoverFollowUpTimer ?? makeHoverFollowUpTimer()
-        timer.schedule(deadline: .now() + .milliseconds(80), repeating: .never, leeway: .milliseconds(10))
+        timer.schedule(deadline: .now() + delay, repeating: .never, leeway: .milliseconds(10))
     }
 
     private func makeHoverFollowUpTimer() -> DispatchSourceTimer {
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.setEventHandler { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, self.followsPointerApp, self.updateHoveredApp() else { return }
-                self.applyColors(for: self.lastDisplayID)
+                guard let self, self.followsPointerApp else { return }
+                // Moves the filter kept to itself count too: it's still moving, so wait for it to stop.
+                let quiet = self.moveFilter.quiet(at: ProcessInfo.processInfo.systemUptime)
+                guard quiet >= Self.hoverRest else { return self.scheduleHoverFollowUp(after: Self.hoverRest - quiet) }
+                if self.updateHoveredApp() { self.applyColors(for: self.lastDisplayID) }
             }
         }
         timer.resume()
