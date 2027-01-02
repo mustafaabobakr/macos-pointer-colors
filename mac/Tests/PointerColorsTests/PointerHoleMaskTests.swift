@@ -38,8 +38,26 @@ final class PointerHoleMaskTests: XCTestCase {
         XCTAssertEqual(mask.frame, shifted)
         let frames = mask.sublayers?.map(\.frame) ?? []
         XCTAssertEqual(frames.count, 4)
-        // The hole is at (40, 40) in the mask's own coordinates.
-        XCTAssertFalse(frames.contains { $0.contains(CGPoint(x: 40, y: 40)) })
-        XCTAssertTrue(frames.contains { $0.contains(CGPoint(x: 45, y: 40)) })
+        // The pointer is at (40, 40) in the mask's own coordinates, the top left corner of its pixel.
+        XCTAssertFalse(frames.contains { $0.contains(CGPoint(x: 40.5, y: 39.5)) })
+        XCTAssertTrue(frames.contains { $0.contains(CGPoint(x: 45, y: 39.5)) })
+    }
+
+    /// Pieces that meet partway through a pixel each cover part of it, which shows as a dark line across every effect.
+    func testOnlyThePointersPixelIsClearWhereverItIs() {
+        let spots: [(pointer: CGPoint, pixel: CGPoint)] = [
+            (CGPoint(x: 50.3, y: 40.7), CGPoint(x: 50, y: 40)), (CGPoint(x: 50.5, y: 40.5), CGPoint(x: 50, y: 40)),
+            // Whole numbers are the top left corner of a pixel, as in the display's own top left corner.
+            (CGPoint(x: 50, y: 40), CGPoint(x: 50, y: 39)), (CGPoint(x: 0, y: 80), CGPoint(x: 0, y: 79)),
+            (CGPoint(x: 99.9, y: 0.1), CGPoint(x: 99, y: 0)),
+        ]
+        for (pointer, pixel) in spots {
+            let mask = PointerHoleMask()
+            mask.place(hole: pointer, in: bounds)
+            let frames = (mask.sublayers?.map(\.frame) ?? []).filter { $0.width > 0 && $0.height > 0 }
+            XCTAssertTrue(frames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.allSatisfy { $0 == $0.rounded() }, "\(pointer): \(frames)")
+            XCTAssertFalse(frames.contains { $0.intersects(CGRect(origin: pixel, size: CGSize(width: 1, height: 1))) }, "\(pointer)")
+            XCTAssertEqual(area(frames), 100 * 80 - 1, accuracy: 0.001, "\(pointer)")
+        }
     }
 }
