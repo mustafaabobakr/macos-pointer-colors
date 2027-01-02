@@ -124,7 +124,7 @@ final class HighlightOverlay {
         isFollowingTap = settings.isActive
         followsBeforeApps = needsEarly
         tap.set(Self.followID, types: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged],
-                onlyWatches: !followsBeforeApps, handler: isFollowingTap ? { [weak self] type, event in
+                role: followsBeforeApps ? .answers : .watches, handler: isFollowingTap ? { [weak self] type, event in
                     self?.followEarly(type, event)
                     return .pass
                 } : nil)

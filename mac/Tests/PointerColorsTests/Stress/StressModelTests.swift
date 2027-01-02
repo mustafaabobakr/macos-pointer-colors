@@ -126,7 +126,7 @@ final class StressModelTests: XCTestCase {
         var pace = LaserPace()
         Stress.each("laser.pace 1000Hz", count: 20_000) { time += 0.001; _ = pace.share(at: CGPoint(x: time * 100, y: 0), time: time) }
         let worker = HoverFocusWorker()
-        Stress.each("hover.observe", count: 20_000) { worker.observe(CGPoint(x: 5, y: 5)) }
+        Stress.each("hover.observe", count: 20_000) { worker.observe(CGPoint(x: 5, y: 5), at: CGEventTimestamp(DispatchTime.now().uptimeNanoseconds)) }
         let scroll = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 3, wheel2: 1, wheel3: 0))
         scroll.setIntegerValueField(.scrollWheelEventScrollPhase, value: 2)
         var swipes = SwipeNavigation()
@@ -267,6 +267,16 @@ final class StressModelTests: XCTestCase {
         Stress.report("update.checks at once=50", ["seconds": Date.now.timeIntervalSince(start), "cpu_ms": Stress.Usage.now().cpu - before.cpu,
                                                    "failed_cleanly": Double(failed)])
         XCTAssertEqual(failed, 50, "Every bad answer ends as a failure with a reason, never a crash or a hang")
+    }
+
+    /// Picking a pair without Full Disk Access: each color is a run of Apple's `defaults` tool, and so was asking macOS afterwards
+    /// whether the app may write at all. On settings of the test's own, never the pointer's.
+    func testApplyingThroughTheDefaultsTool() {
+        let domain = "pointer-colors-stress-apply", color = RGBA(red: 0.25, green: 0.5, blue: 0.75)
+        defer { UserDefaults.standard.removePersistentDomain(forName: domain) }
+        func write(_ key: String) { XCTAssertTrue(DefaultsTool.write(key, color: color, domain: domain)) }
+        Stress.each("pair.applied, then asked", runs: 5) { write("outline"); write("fill"); XCTAssertTrue(DefaultsTool.write("size", number: 1, domain: domain)) }
+        Stress.each("pair.applied", runs: 5) { write("outline"); write("fill") }
     }
 }
 

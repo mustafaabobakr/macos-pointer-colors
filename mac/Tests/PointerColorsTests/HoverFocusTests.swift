@@ -70,6 +70,16 @@ final class HoverFocusTests: XCTestCase {
         XCTAssertEqual(keys, .all)
     }
 
+    /// Moves and clicks come through different taps, so a move can arrive just after the click that followed it.
+    func testAMoveFromBeforeAClickIsLateOnlyRightAfterIt() {
+        XCTAssertTrue(HoverFocusWorker.isLate(99, after: 100, noted: 0.001))
+        XCTAssertFalse(HoverFocusWorker.isLate(100, after: 100, noted: 0.001))
+        XCTAssertFalse(HoverFocusWorker.isLate(101, after: 100, noted: 0.001))
+        // A tool that posts moves without a time isn't shut out.
+        XCTAssertFalse(HoverFocusWorker.isLate(0, after: 100, noted: 0.2))
+        XCTAssertFalse(HoverFocusWorker.isLate(5, after: 0, noted: 50))
+    }
+
     func testUnknownSavedBitsAreDropped() {
         XCTAssertEqual(HoverPauseKeys(saved: 0xFF), .all)
     }

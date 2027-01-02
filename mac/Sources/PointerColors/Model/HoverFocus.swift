@@ -64,15 +64,24 @@ final class HoverFocus {
     private func update() {
         let on = isOn && isAvailable
         worker.setRunning(on)
-        tap.set(Key.on, types: [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown],
-                handler: on ? { [worker] type, event in
-                    worker.observe(type == .mouseMoved ? event.location : nil)
+        // A click or a key still waits until it's noted, as it may be about to change which window has focus. Moves come by the
+        // hundred and only say where the pointer is, so nothing waits for those.
+        tap.set(Key.on, types: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown],
+                handler: on ? { [worker] _, event in
+                    worker.observe(nil, at: event.timestamp)
+                    return .pass
+                } : nil)
+        tap.set(Key.moves, types: [.mouseMoved], role: .watches,
+                handler: on ? { [worker] _, event in
+                    worker.observe(event.location, at: event.timestamp)
                     return .pass
                 } : nil)
     }
 
     private enum Key {
         static let on = "hoverFocusOn"
+        /// The event tap's name for the moves.
+        static let moves = "hoverFocusMoves"
         static let delay = "hoverFocusDelay"
         static let pauseKeys = "hoverFocusPauseKeys"
     }
@@ -85,6 +94,8 @@ final class HoverFocusWorker: @unchecked Sendable {
     private let lock = NSLock()
     private var point: CGPoint?
     private var movedAt: TimeInterval = 0
+    /// The latest click or key press: when it happened, as events tell it, and when it was noted.
+    private var ended: (event: CGEventTimestamp, noted: TimeInterval) = (0, 0)
     private var timer: DispatchSourceTimer?
     private var delay: TimeInterval = 0
     private var pauseFlags: CGEventFlags = []
@@ -95,14 +106,17 @@ final class HoverFocusWorker: @unchecked Sendable {
     private let query = WindowQuery()
     private let ownPID = ProcessInfo.processInfo.processIdentifier
 
-    /// A move to `point`, or with nil a click or key press, which ends the current entry.
-    func observe(_ point: CGPoint?) {
+    /// A move to `point`, or with nil a click or key press, which ends the current entry. `time` is the event's own.
+    func observe(_ point: CGPoint?, at time: CGEventTimestamp) {
         let action: (shouldArm: Bool, delay: TimeInterval)? = lock.withLock {
+            let now = ProcessInfo.processInfo.systemUptime
+            guard point == nil || !Self.isLate(time, after: ended.event, noted: now - ended.noted) else { return nil }
             self.point = point
-            movedAt = ProcessInfo.processInfo.systemUptime
+            movedAt = now
             guard isRunning else { return nil }
             if point == nil {
                 timerArmed = false
+                ended = (time, now)
                 return (false, 0)
             }
             guard !timerArmed else { return nil }
@@ -118,6 +132,12 @@ final class HoverFocusWorker: @unchecked Sendable {
                 entries.consume()
             }
         }
+    }
+
+    /// Whether a move from `time` happened before the last click or key press. Moves come a different way, so one can arrive just
+    /// after a click that followed it, and must not start the visit that the click ended again.
+    static func isLate(_ time: CGEventTimestamp, after click: CGEventTimestamp, noted ago: TimeInterval) -> Bool {
+        time < click && ago < 0.1
     }
 
     /// The rest time and the keys that pause focusing, from Preferences.

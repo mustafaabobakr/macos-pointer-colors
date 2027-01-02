@@ -7,26 +7,47 @@ import Testing
 struct MouseEventTapTests {
     private let moves: [CGEventType] = [.mouseMoved, .leftMouseDragged]
 
+    private func hook(_ types: [CGEventType], _ role: MouseEventTap.Role, paused: Bool = false) -> MouseEventTap.Hook {
+        MouseEventTap.Hook(types: types, role: role, isPaused: paused)
+    }
+
     @Test func `Moves that are only watched need no answer`() {
-        let answered = MouseEventTap.answeredTypes(of: [(moves, true), ([.scrollWheel], false)])
-        #expect(answered == [.scrollWheel])
+        #expect(MouseEventTap.answeredTypes(of: [hook(moves, .watches), hook([.scrollWheel], .answers)]) == [.scrollWheel])
     }
 
     @Test func `One hook that may change a move makes macOS wait for it`() {
-        let answered = MouseEventTap.answeredTypes(of: [(moves, true), ([.mouseMoved], false)])
-        #expect(answered == [.mouseMoved])
+        #expect(MouseEventTap.answeredTypes(of: [hook(moves, .watches), hook([.mouseMoved], .answers)]) == [.mouseMoved])
     }
 
     @Test func `The listening tap is on only while someone it can tell isn't paused`() {
         #expect(!MouseEventTap.needsListening(to: []))
-        #expect(MouseEventTap.needsListening(to: [(moves, true, false)]))
-        #expect(!MouseEventTap.needsListening(to: [(moves, true, true)]))
+        #expect(MouseEventTap.needsListening(to: [hook(moves, .watches)]))
+        #expect(!MouseEventTap.needsListening(to: [hook(moves, .watches, paused: true)]))
         // One feature pausing leaves another's moves alone.
-        #expect(MouseEventTap.needsListening(to: [(moves, true, true), (moves, true, false)]))
-        #expect(!MouseEventTap.needsListening(to: [([.scrollWheel], false, false), (moves, true, true)]))
+        #expect(MouseEventTap.needsListening(to: [hook(moves, .watches, paused: true), hook(moves, .watches)]))
+        #expect(!MouseEventTap.needsListening(to: [hook([.scrollWheel], .answers), hook(moves, .watches, paused: true)]))
         // Moves come through the tap that answers once any hook may change them, unless one of the types still doesn't.
-        #expect(!MouseEventTap.needsListening(to: [(moves, false, false), (moves, true, false)]))
-        #expect(MouseEventTap.needsListening(to: [([.mouseMoved], false, false), (moves, true, false)]))
+        #expect(!MouseEventTap.needsListening(to: [hook(moves, .answers), hook(moves, .watches)]))
+        #expect(MouseEventTap.needsListening(to: [hook([.mouseMoved], .answers), hook(moves, .watches)]))
+    }
+
+    @Test func `A hook that answers at times makes macOS wait only while it isn't paused`() {
+        let scrolls: [CGEventType] = [.scrollWheel, .mouseMoved]
+        let paused = [hook(scrolls, .answersAtTimes, paused: true), hook(moves, .watches)], on = [hook(scrolls, .answersAtTimes), hook(moves, .watches)]
+        #expect(MouseEventTap.answeredTypes(of: paused).isEmpty)
+        #expect(MouseEventTap.needsListening(to: paused))
+        #expect(MouseEventTap.answeredTypes(of: on) == Set(scrolls))
+        // The drags still come only through the listening tap, so it stays on for them.
+        #expect(MouseEventTap.needsListening(to: on))
+        #expect(!MouseEventTap.needsListening(to: [hook(moves, .answersAtTimes), hook(moves, .watches)]))
+    }
+
+    @Test func `No type comes through both of the taps that answer`() {
+        let hooks = [hook([.scrollWheel, .otherMouseDown], .answers), hook([.scrollWheel, .mouseMoved], .answersAtTimes), hook(moves + [.otherMouseDown], .watches)]
+        let types = MouseEventTap.tapTypes(for: hooks)
+        #expect(types[.answers] == [.scrollWheel, .otherMouseDown])
+        #expect(types[.answersAtTimes] == [.mouseMoved])
+        #expect(types[.watches] == Set(moves))
     }
 }
 
