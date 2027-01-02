@@ -8,6 +8,9 @@ struct Changelog {
         /// The release's bullets and paragraphs, each still in Markdown.
         let lines: [Line]
         var id: String { version }
+
+        /// The release on GitHub, with its images and download. Every release is tagged `v<version>`.
+        var page: URL { Changelog.releasesPage.appending(path: "tag/v\(version)") }
     }
 
     enum Line: Hashable {
@@ -16,6 +19,8 @@ struct Changelog {
     }
 
     let releases: [Release]
+
+    static let releasesPage = URL(string: "https://github.com/mustafaabobakr/macos-pointer-colors/releases")!
 
     /// The bundled changelog. The bare `swift build`, which feature clips record with, has no
     /// bundle, so it reads the one in the repo it was built from.

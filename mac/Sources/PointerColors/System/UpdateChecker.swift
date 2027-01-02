@@ -50,12 +50,13 @@ struct UpdateChecker {
         return .available(version: latest, url: url, download: download, notes: whatsNew(in: release.body))
     }
 
-    /// The part of the release notes about what changed: everything before the install
-    /// instructions, which start at "**Updating from" or "**Install:**" in every release.
-    /// Image lines (the feature clips) are dropped, since the app shows the notes as text.
+    /// The part of the release notes about what changed: everything before the Downloads table, or
+    /// in releases without one, before the install instructions, which start at "**Updating from"
+    /// or "**Install:**" in every release. Image lines (the feature clips) are dropped, since the app
+    /// shows the notes as text.
     static func whatsNew(in body: String?) -> String? {
         guard let body else { return nil }
-        let cut = ["**Updating from", "**Install:**"].compactMap { body.range(of: $0)?.lowerBound }.min()
+        let cut = ["### Downloads", "**Updating from", "**Install:**"].compactMap { body.range(of: $0)?.lowerBound }.min()
         let notes = String(body[..<(cut ?? body.endIndex)])
             .replacingOccurrences(of: #"\n+[ \t]*!\[[^\]]*\]\([^)]*\)[ \t]*(?=\n|$)"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)

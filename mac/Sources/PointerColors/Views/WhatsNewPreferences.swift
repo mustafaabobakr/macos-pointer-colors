@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Preferences › What's New: every release from the changelog, newest first.
+/// Preferences › What's New: every release from the changelog, newest first, each with a link to it on GitHub.
 struct WhatsNewPreferences: View {
     private let changelog = Changelog.bundled
-    private static let releasesPage = URL(string: "https://github.com/mustafaabobakr/macos-pointer-colors/releases")!
 
     private var installedVersion: String? {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
@@ -14,7 +13,7 @@ struct WhatsNewPreferences: View {
             if changelog.releases.isEmpty {
                 SettingsCard {
                     SettingsRow("The changelog isn't in this build.", symbol: "doc.text") {
-                        Link("Releases Page", destination: Self.releasesPage)
+                        Link("Releases Page", destination: Changelog.releasesPage)
                     }
                 }
             }
@@ -51,6 +50,10 @@ private struct ReleaseCard: View {
             ForEach(Array(release.lines.enumerated()), id: \.offset) { _, line in
                 ReleaseLine(line: line)
             }
+            Link("View on GitHub", destination: release.page)
+                .appFont(.callout)
+                .help("Opens this release, with its images and download, in your browser.")
+                .accessibilityLabel(Text("View \(release.version) on GitHub"))
         }
     }
 }
