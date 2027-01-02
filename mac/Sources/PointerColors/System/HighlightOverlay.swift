@@ -507,6 +507,7 @@ final class HighlightOverlay {
     /// fades as usual, unless a newer trail has replaced it by then. Either way the drawing only
     /// ends once the capture is done, so a zoom held still for it stays put for the picture.
     private func take(_ shot: LaserShot) {
+        displays.forEach { $0.laser.joinStroke() }
         isHoldingTrail = shot.includesTrail
         if !shot.includesTrail { displays.forEach { $0.laser.finishStroke(style: style) } }
         let number = trailNumber

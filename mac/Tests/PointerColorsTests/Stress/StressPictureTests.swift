@@ -18,10 +18,10 @@ final class StressPictureTests: XCTestCase {
         Stress.useFreshSettings(during: self)
     }
 
-    /// Strokes of each look, short and long, crossing themselves, with a see-through edge.
+    /// Strokes of each look, short and long, crossing themselves, with a see-through edge: while they grow, and done.
     func testLaser() throws {
         for look in LaserLook.allCases {
-            for length in [30, 97, 300, 1_200] {
+            for length in [30, 96, 97, 98, 130, 194, 300, 1_200] {
                 try drawStroke(look, length: length, edge: nil)
                 try drawStroke(look, length: length, edge: 1)
                 try drawStroke(look, length: length, edge: 0.45)
@@ -35,8 +35,10 @@ final class StressPictureTests: XCTestCase {
         let view = LaserLayerView(frame: CGRect(x: 0, y: 0, width: 1_200, height: 800))
         view.startStroke(at: point(0), style: style, time: 0)
         for step in 1...length { view.extendStroke(to: point(step), style: style, time: Double(step) / 125) }
-        let name = edge.map { "edge\(Int($0 * 100))" } ?? "plain"
-        try write(XCTUnwrap(view.layer), named: "laser-\(look.rawValue)-\(name)-\(length)", size: view.frame.size)
+        let name = "laser-\(look.rawValue)-\(edge.map { "edge\(Int($0 * 100))" } ?? "plain")-\(length)"
+        try write(XCTUnwrap(view.layer), named: name + "-growing", size: view.frame.size)
+        view.joinStroke()
+        try write(XCTUnwrap(view.layer), named: name + "-done", size: view.frame.size)
     }
 
     private func point(_ step: Int) -> CGPoint {
@@ -97,6 +99,7 @@ final class StressPictureTests: XCTestCase {
         (model.highlight.pulseOn, model.highlight.laserOn, model.highlight.showsRing, model.highlight.shrinksOnPress) = (true, true, true, true)
         (model.highlight.pulseShowsHold, model.highlight.laserShotOn, model.highlight.laserNeedsKeys) = (true, true, true)
         (model.battery.alertsOn, model.battery.remindsAgain) = (true, true)
+        (model.menuShowsCurrentPair, model.scale) = (true, 2.5)
         try drawPages(model, named: "on")
         CommandLine.arguments.removeAll { $0 == ScreenshotRenderer.flag }
     }

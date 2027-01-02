@@ -14,6 +14,12 @@ final class LaserLayerView: NSView {
     /// The part of the trail being drawn: its lines share one path.
     private var stroke: CALayer?
     private var strokePath = CGMutablePath()
+    /// The line since the trail was last split, while it's drawn in two.
+    private var recentPath = CGMutablePath()
+    /// Points added since the trail was last split, or since it began.
+    private var recentCount = 0
+    /// The trail is long and still growing: each part's layer shows it up to where it was last split, and a layer in it the rest.
+    private var isSplit = false
     private var lastPoint: CGPoint?
     /// Earlier parts of the same trail, drawn in another pair's colors before the pointer reached
     /// a display with its own pair. They fade together with the rest.
@@ -104,6 +110,7 @@ final class LaserLayerView: NSView {
     func restyleStroke(_ style: HighlightStyle) {
         guard let stroke, let lastPoint else { return }
         guard strokeLook != style.laserTrailParts else { return }
+        joinStroke()
         earlierParts.append(stroke)
         beginPart(at: lastPoint, style: style)
     }
@@ -114,7 +121,7 @@ final class LaserLayerView: NSView {
         made.opacity = Float(style.trailOpacity)
         let byPace = style.trailVariesWithSpeed
         for part in parts {
-            let line = byPace ? ribbonLayer(part) : lineLayer(part)
+            let line = byPace ? ribbonLayer(part, opacity: part.opacity) : lineLayer(part, opacity: part.opacity)
             glow(line, part)
             made.addSublayer(line)
         }
@@ -123,26 +130,33 @@ final class LaserLayerView: NSView {
         strokeLook = parts
         strokePath = CGMutablePath()
         strokePath.move(to: point)
+        (recentCount, isSplit) = (0, false)
         lastPoint = point
         isInReach = false
         shape = byPace ? LaserTrailShape(parts: parts, points: [point], shares: [lastShare]) : nil
     }
 
-    private func lineLayer(_ part: LaserPart) -> CAShapeLayer {
+    private func lineLayer(_ part: LaserPart, opacity: Double) -> CAShapeLayer {
         let line = CAShapeLayer()
         line.fillColor = nil
-        line.strokeColor = part.color.cgColor(alpha: part.opacity)
+        line.strokeColor = part.color.cgColor(alpha: opacity)
         line.lineWidth = part.width
         line.lineCap = .round
         line.lineJoin = .round
         return line
     }
 
-    private func ribbonLayer(_ part: LaserPart) -> CAShapeLayer {
+    private func ribbonLayer(_ part: LaserPart, opacity: Double) -> CAShapeLayer {
         let ribbon = CAShapeLayer()
-        ribbon.fillColor = part.color.cgColor(alpha: part.opacity)
+        ribbon.fillColor = part.color.cgColor(alpha: opacity)
         ribbon.strokeColor = nil
         return ribbon
+    }
+
+    /// Changes how solid a part's layer is drawn.
+    private func paint(_ layer: CAShapeLayer, _ part: LaserPart, opacity: Double) {
+        let color = part.color.cgColor(alpha: opacity)
+        if shape == nil { layer.strokeColor = color } else { layer.fillColor = color }
     }
 
     /// Adds a point to the trail, skipping ones too close to the last. Starts one if none is open.
@@ -153,18 +167,67 @@ final class LaserLayerView: NSView {
         self.lastPoint = point
         lastShare = pace.share(at: point, time: time)
         shape?.add(point, share: lastShare)
-        if shape == nil { strokePath.addLine(to: point) }
+        if shape == nil {
+            strokePath.addLine(to: point)
+            recentPath.addLine(to: point)
+        }
+        recentCount += 1
         isInReach = isInReach || reachesView(from: lastPoint, to: point)
         if isInReach { redraw(stroke) }
     }
 
-    /// Gives each of the part's layers its path through every point so far.
+    /// Draws the trail with its newest point. A path goes to the window server whole, so a long trail cost more with every point, up
+    /// to a gigabyte of paths on their way. Every `splitLength` points, what's there by then is drawn once and only the stretch
+    /// after it again and again. Where the two meet or cross, a few edge pixels can come out a shade apart; `joinStroke` ends that.
     private func redraw(_ stroke: CALayer) {
-        let layers = (stroke.sublayers ?? []).compactMap { $0 as? CAShapeLayer }
-        let shared = shape == nil ? strokePath.copy() : nil
-        let paths = shape?.paths ?? []
+        if recentCount > Self.splitLength { split(stroke, at: shape?.split() ?? [strokePath.copy() ?? strokePath]) }
+        let paths = isSplit ? shape?.pathsSinceSplit ?? [recentPath.copy() ?? recentPath] : wholePaths
         withoutAnimation {
-            for (index, layer) in layers.enumerated() { layer.path = shared ?? paths[index] }
+            for (index, layer) in layers(of: stroke).enumerated() {
+                let drawn = isSplit ? layer.sublayers?.first as? CAShapeLayer : layer
+                drawn?.path = paths.count == 1 ? paths[0] : paths[index]
+            }
+        }
+    }
+
+    /// Points in the newest stretch before it joins the rest. Trails up to this long, most of them, are drawn whole all along.
+    static let splitLength = 96
+
+    private func layers(of stroke: CALayer) -> [CAShapeLayer] { (stroke.sublayers ?? []).compactMap { $0 as? CAShapeLayer } }
+
+    /// The whole trail so far: one path per part, or the one that Classic's lines share.
+    private var wholePaths: [CGPath] { shape?.paths ?? [strokePath.copy() ?? strokePath] }
+
+    /// Shows `paths`, the trail up to now, in the parts' own layers, and the points to come in a layer in each. A part that's see-through
+    /// is drawn solid and faded as one, so it isn't twice as strong where the two overlap.
+    private func split(_ stroke: CALayer, at paths: [CGPath]) {
+        withoutAnimation {
+            for (index, (layer, part)) in zip(layers(of: stroke), strokeLook ?? []).enumerated() {
+                layer.path = paths.count == 1 ? paths[0] : paths[index]
+                if !isSplit {
+                    layer.addSublayer(shape == nil ? lineLayer(part, opacity: 1) : ribbonLayer(part, opacity: 1))
+                    layer.opacity = Float(part.opacity)
+                    paint(layer, part, opacity: 1)
+                }
+            }
+        }
+        (recentCount, isSplit) = (0, true)
+        recentPath = CGMutablePath()
+        if let lastPoint { recentPath.move(to: lastPoint) }
+    }
+
+    /// Draws the trail whole again, as one shape for each part. Once it's done growing, before a screenshot of it or its fade.
+    func joinStroke() {
+        guard isSplit, let stroke else { return }
+        isSplit = false
+        let paths = wholePaths
+        withoutAnimation {
+            for (index, (layer, part)) in zip(layers(of: stroke), strokeLook ?? []).enumerated() {
+                layer.sublayers = nil
+                layer.opacity = 1
+                paint(layer, part, opacity: part.opacity)
+                layer.path = paths.count == 1 ? paths[0] : paths[index]
+            }
         }
     }
 
@@ -180,6 +243,7 @@ final class LaserLayerView: NSView {
     /// `trailFade`, then goes.
     func finishStroke(style: HighlightStyle) {
         guard let stroke else { return }
+        joinStroke()
         let parts = earlierParts + [stroke]
         (self.stroke, lastPoint, earlierParts, shape) = (nil, nil, [], nil)
         parts.forEach { fadeOut($0, style: style) }
