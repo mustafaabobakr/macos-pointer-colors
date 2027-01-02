@@ -3,6 +3,19 @@
 What changed in each release of the Pointer Colors Mac app. Downloads are on the
 [releases page](https://github.com/mustafaabobakr/macos-pointer-colors/releases).
 
+## 0.12.0 — 2027-01-02
+
+- **No more dark line through click effects.** A thin dark line could cross a pulse, the ring or the laser at the height of the pointer, with a small dark square in the middle that showed in screenshots. The line is gone, and the square is half as large: just enough for Shottr and CleanShot to still pick the window under the pointer.
+- **No more wait for the battery chart.** With a year of readings, the estimate chart could hold up the app for a second. It now takes 6 milliseconds.
+- **Preferences open faster.** The **Pulse** and **Smart zoom** pages open about four times as fast, and switching between pages takes about half the time. Closing the window on the **Automation** page no longer leaves a hidden preview running, which took 14 to 18% of a processor core and now takes under 3%.
+- **Long laser strokes stay light.** Each new point used to draw the whole stroke again, which could take hundreds of megabytes on a long one. Only the newest stretch is drawn now. Taking a 4K laser screenshot no longer holds up the app for a tenth of a second either.
+- **Mouse moves wait for less.** With **Focus the window under the pointer** on, or Smart zoom set to **Stay where you zoomed** and not zoomed in, moves no longer wait for Pointer Colors. With the highlight on and nothing drawn, a move costs it a tenth of the work.
+- **Less graphics work for clicks.** **Frost**, and **Bokeh** with Blur at 0, take less graphics time. Their edges differ by a shade, which you'd only see side by side.
+- **Less written to disk.** The battery history was saved whole every minute, about 26 MB an hour with a year of readings. It's now about 16 KB, and nothing is lost if the app quits unexpectedly.
+- **Smart zoom takes a little less memory**, about 60 to 80 MB less at 4K when it sharpens.
+- **Large pointer sizes stay put.** Going above 4× and straight back down could leave the large size remembered, and the next pair you picked brought it back.
+- **Each release links to GitHub.** Every version in **Preferences › What's New** has a **View on GitHub** link, and the update window's notes no longer show the downloads table as code.
+
 ## 0.11.2 — 2027-01-02
 
 - **No more mouse freeze when the Dock opens.** With the Dock hidden automatically on a display with extra brightness, opening it could freeze the mouse for about a second: macOS fades the display's brightness then, and Pointer Colors rebuilt its overlay windows at every step. It now rebuilds them only when a display is really added, removed, moved or resized.
