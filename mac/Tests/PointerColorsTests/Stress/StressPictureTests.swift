@@ -1,0 +1,142 @@
+import AppKit
+import Metal
+import XCTest
+@testable import PointerColors
+
+/// Pictures of what the app draws, written as raw pixels, so two versions of it can be held against each other.
+/// Set POINTER_STRESS_PICTURES to a folder for each version, then compare the files.
+@MainActor
+final class StressPictureTests: XCTestCase {
+    private var folder = URL.temporaryDirectory
+
+    override func setUp() async throws {
+        try Stress.require()
+        guard let path = ProcessInfo.processInfo.environment["POINTER_STRESS_PICTURES"] else { throw XCTSkip("Set POINTER_STRESS_PICTURES to a folder") }
+        folder = URL(filePath: path, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = NSApplication.shared
+        Stress.useFreshSettings(during: self)
+    }
+
+    /// Strokes of each look, short and long, crossing themselves, with a see-through edge.
+    func testLaser() throws {
+        for look in LaserLook.allCases {
+            for length in [30, 97, 300, 1_200] {
+                try drawStroke(look, length: length, edge: nil)
+                try drawStroke(look, length: length, edge: 1)
+                try drawStroke(look, length: length, edge: 0.45)
+            }
+        }
+    }
+
+    private func drawStroke(_ look: LaserLook, length: Int, edge: Double?) throws {
+        var style = HighlightStyle()
+        (style.laserLook, style.laserOutlined, style.laserOutlineOpacity, style.laserSize) = (look, edge != nil, edge ?? 1, 1.55)
+        let view = LaserLayerView(frame: CGRect(x: 0, y: 0, width: 1_200, height: 800))
+        view.startStroke(at: point(0), style: style, time: 0)
+        for step in 1...length { view.extendStroke(to: point(step), style: style, time: Double(step) / 125) }
+        let name = edge.map { "edge\(Int($0 * 100))" } ?? "plain"
+        try write(XCTUnwrap(view.layer), named: "laser-\(look.rawValue)-\(name)-\(length)", size: view.frame.size)
+    }
+
+    private func point(_ step: Int) -> CGPoint {
+        let turn = Double(step) * 0.06
+        return CGPoint(x: 600 + cos(turn) * 480 * sin(turn * 0.21 + 0.6), y: 400 + sin(turn * 1.3) * 320)
+    }
+
+    private func write(_ layer: CALayer, named name: String, size: CGSize) throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice()), queue = try XCTUnwrap(device.makeCommandQueue())
+        let scale = 2.0, width = Int(size.width * scale), height = Int(size.height * scale)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        descriptor.usage = [.renderTarget, .shaderRead]
+        descriptor.storageMode = .shared
+        let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+        let root = CALayer()
+        root.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        root.backgroundColor = CGColor(srgbRed: 0.35, green: 0.4, blue: 0.5, alpha: 1)
+        layer.removeFromSuperlayer()
+        layer.anchorPoint = .zero
+        layer.position = .zero
+        layer.transform = CATransform3DMakeScale(scale, scale, 1)
+        root.addSublayer(layer)
+        let renderer = CARenderer(mtlTexture: texture, options: [kCARendererMetalCommandQueue: queue])
+        renderer.layer = root
+        renderer.bounds = root.frame
+        CATransaction.flush()
+        renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
+        renderer.addUpdate(renderer.bounds)
+        renderer.render()
+        renderer.endFrame()
+        let last = try XCTUnwrap(queue.makeCommandBuffer())
+        last.commit()
+        last.waitUntilCompleted()
+        let drawn = pixels(of: texture)
+        XCTAssertTrue(drawn.withUnsafeBytes { bytes in Set(bytes.bindMemory(to: UInt32.self)).count > 20 }, "\(name) has something drawn in it")
+        try drawn.write(to: folder.appending(path: "\(name)-\(width)x\(height).bgra"))
+    }
+
+    private func pixels(of texture: MTLTexture) -> Data {
+        var data = Data(count: texture.width * texture.height * 4)
+        data.withUnsafeMutableBytes {
+            texture.getBytes($0.baseAddress!, bytesPerRow: texture.width * 4, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+        }
+        return data
+    }
+
+    /// Every page of Preferences and the menu, with the settings a new user has and with everything switched on.
+    func testPages() throws {
+        UserDefaults.standard.register(defaults: ["lastUpdateCheck": Date.now])
+        _ = StressUITests.runsWithoutABundle
+        CommandLine.arguments.append(ScreenshotRenderer.flag)
+        let model = AppModel()
+        model.tracksBatteryHistory = false
+        // Opening the menu looks for a paired mouse over Bluetooth, which macOS allows only inside the app.
+        model.reconnectsMouseOnMenuOpen = false
+        _ = model.automation
+        try drawPages(model, named: "off")
+        (model.highlight.pulseOn, model.highlight.laserOn, model.highlight.showsRing, model.highlight.shrinksOnPress) = (true, true, true, true)
+        (model.highlight.pulseShowsHold, model.highlight.laserShotOn, model.highlight.laserNeedsKeys) = (true, true, true)
+        (model.battery.alertsOn, model.battery.remindsAgain) = (true, true)
+        try drawPages(model, named: "on")
+        CommandLine.arguments.removeAll { $0 == ScreenshotRenderer.flag }
+    }
+
+    private func drawPages(_ model: AppModel, named state: String) throws {
+        // The update page changes the model, and What's New is as long as the changelog.
+        for (name, view, height) in ScreenshotRenderer.screens(model) where !["update", "preferences-whatsNew"].contains(name) {
+            let host = ScreenshotRenderer.makeHost(view(), height: height)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.appearance = NSAppearance(named: .darkAqua)
+            Stress.pump(0.25)
+            let picture = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: picture)
+            try Data(bytes: XCTUnwrap(picture.bitmapData), count: picture.bytesPerRow * picture.pixelsHigh)
+                .write(to: folder.appending(path: "page-\(state)-\(name)-\(picture.pixelsWide)x\(picture.pixelsHigh).bgra"))
+        }
+    }
+
+    /// Each way to enlarge, several frames in a row so any kept pictures are used again.
+    func testZoom() throws {
+        let enlarger = try XCTUnwrap(SharpEnlarger.shared), device = enlarger.device
+        let picture = try XCTUnwrap(StressModelTests.desktopLikePicture(width: 1_920, height: 1_080))
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1_920, height: 1_080, mipmapped: false)
+        descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
+        descriptor.storageMode = .shared
+        let source = try XCTUnwrap(device.makeTexture(descriptor: descriptor)), target = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+        let bytes = try XCTUnwrap(picture.dataProvider?.data as Data?)
+        bytes.withUnsafeBytes { source.replace(region: MTLRegionMake2D(0, 0, 1_920, 1_080), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: picture.bytesPerRow) }
+        for way in ZoomUpscaling.allCases {
+            guard let enlargement = way.enlargement, enlarger.canDraw(enlargement) else { continue }
+            for frame in 0..<4 {
+                let buffer = try XCTUnwrap(enlarger.queue.makeCommandBuffer())
+                let part = CGRect(x: 0.1 + Double(frame) * 0.07, y: 0.2, width: 0.4, height: 0.4)
+                enlarger.encode(source, part: part, enlargement: enlargement, into: target, on: buffer)
+                buffer.commit()
+                buffer.waitUntilCompleted()
+                try pixels(of: target).write(to: folder.appending(path: "zoom-\(way.rawValue)-\(frame)-1920x1080.bgra"))
+            }
+        }
+    }
+}
