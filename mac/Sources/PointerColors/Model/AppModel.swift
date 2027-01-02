@@ -64,6 +64,8 @@ final class AppModel {
         didSet { settings.idleTipThreshold = idleTipThreshold }
     }
     private(set) var batteryHistory: BatteryHistory
+    /// The history's shape when it was last saved whole.
+    @ObservationIgnored private var savedHistoryShape: [String: Int]
     var theme: AppTheme = .saved {
         didSet { theme.save(); theme.apply() }
     }
@@ -171,7 +173,8 @@ final class AppModel {
         tracksBatteryHistory = settings.tracksBatteryHistory
         showsDrainReport = settings.showsDrainReport
         idleTipThreshold = settings.idleTipThreshold
-        batteryHistory = settings.batteryHistory
+        let history = settings.batteryHistory
+        (batteryHistory, savedHistoryShape) = (history, history.shape)
         installsUpdatesAutomatically = settings.installsUpdatesAutomatically
         tracking.onBatteryRead = { [weak self] level in self?.batteryRead(level) }
         battery.onDisplayChange = { [weak self] in self?.showBattery() }
@@ -349,7 +352,17 @@ final class AppModel {
     private func recordBattery() {
         guard tracksBatteryHistory, !tracking.batteryReadings.isEmpty, !ScreenshotRenderer.isRendering else { return }
         batteryHistory.record(tracking.batteryReadings, at: .now, state: Self.usageState())
+        // Most checks, one a minute, only add to the latest reading.
+        let shape = batteryHistory.shape
+        if shape == savedHistoryShape, settings.saveLatestReadings(of: batteryHistory) { return }
         settings.batteryHistory = batteryHistory
+        savedHistoryShape = shape
+    }
+
+    /// Leaves the history in one file, as the app quits.
+    func finishBatteryHistory() {
+        guard !ScreenshotRenderer.isRendering else { return }
+        settings.mergeBatteryHistory()
     }
 
     /// In use when the pointer moved, a button was pressed or it scrolled within the last check.
@@ -362,6 +375,7 @@ final class AppModel {
     func clearBatteryHistory() {
         batteryHistory = BatteryHistory()
         settings.batteryHistory = batteryHistory
+        savedHistoryShape = batteryHistory.shape
     }
 
     private func updateDockBadge() {

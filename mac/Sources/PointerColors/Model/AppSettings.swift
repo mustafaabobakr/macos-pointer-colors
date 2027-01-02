@@ -97,6 +97,12 @@ struct AppSettings {
         nonmutating set { BatteryHistoryStore(defaults: defaults).save(newValue) }
     }
 
+    /// Saves a check that changed no level, in a small file of its own. False when the history has to be saved whole.
+    func saveLatestReadings(of history: BatteryHistory) -> Bool { BatteryHistoryStore(defaults: defaults).saveLatest(of: history) }
+
+    /// Puts the checks saved that way into the history's own file.
+    func mergeBatteryHistory() { BatteryHistoryStore(defaults: defaults).merge() }
+
     var textSize: TextSize {
         get { defaults.string(forKey: Key.textSize).flatMap(TextSize.init(rawValue:)) ?? .automatic }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Key.textSize) }

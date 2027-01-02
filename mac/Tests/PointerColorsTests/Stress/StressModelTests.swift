@@ -269,6 +269,33 @@ final class StressModelTests: XCTestCase {
         XCTAssertEqual(failed, 50, "Every bad answer ends as a failure with a reason, never a crash or a hang")
     }
 
+    /// An hour of checks, one a minute, with a year of readings behind them and no level changing: what reaches the disk.
+    func testAnHourOfBatteryChecks() {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "pointer-colors-stress-hour", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = BatteryHistoryStore(defaults: Stress.defaults(self), folder: folder)
+        func hour(_ name: String, _ save: (BatteryHistory) -> Void) {
+            var history = Self.history(readings: 2_000), bytes = 0
+            store.save(history)
+            let start = Stress.Usage.now()
+            for minute in 1...60 {
+                guard let mouse = history.mice.first, let last = mouse.readings.last else { return XCTFail("No readings") }
+                history.record([MouseBatteryReading(id: mouse.id, name: mouse.name, level: last.level, isCharging: last.isCharging)],
+                               at: mouse.checkedAt + Double(minute) * 60, state: .inUse)
+                save(history)
+                let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey])) ?? []
+                let newest = files.max { Self.changed($0) < Self.changed($1) }
+                bytes += newest.flatMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize } ?? 0
+            }
+            let used = Stress.Usage.now()
+            Stress.report("battery.an hour of checks, \(name)", ["written_KB": Double(bytes) / 1_024, "cpu_ms": used.cpu - start.cpu, "Minstr": used.instructions - start.instructions])
+        }
+        hour("the whole history each time") { store.save($0) }
+        hour("the latest readings") { XCTAssertTrue(store.saveLatest(of: $0)) }
+    }
+
+    private static func changed(_ file: URL) -> Date { (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+
     /// Picking a pair without Full Disk Access: each color is a run of Apple's `defaults` tool, and so was asking macOS afterwards
     /// whether the app may write at all. On settings of the test's own, never the pointer's.
     func testApplyingThroughTheDefaultsTool() {
