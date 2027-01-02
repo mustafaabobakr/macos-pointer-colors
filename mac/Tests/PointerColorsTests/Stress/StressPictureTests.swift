@@ -120,26 +120,37 @@ final class StressPictureTests: XCTestCase {
         }
     }
 
-    /// Each way to enlarge, several frames in a row so any kept pictures are used again.
+    /// Each way to enlarge, several frames in a row so any kept pictures are used again: at every amount of zoom, near the edges and
+    /// growing in, on a whole display and in lenses of odd sizes.
     func testZoom() throws {
-        let enlarger = try XCTUnwrap(SharpEnlarger.shared), device = enlarger.device
+        let enlarger = try XCTUnwrap(SharpEnlarger.shared)
         let picture = try XCTUnwrap(StressModelTests.desktopLikePicture(width: 1_920, height: 1_080))
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1_920, height: 1_080, mipmapped: false)
-        descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
-        descriptor.storageMode = .shared
-        let source = try XCTUnwrap(device.makeTexture(descriptor: descriptor)), target = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
-        let bytes = try XCTUnwrap(picture.dataProvider?.data as Data?)
+        let source = try texture(1_920, 1_080, on: enlarger.device), bytes = try XCTUnwrap(picture.dataProvider?.data as Data?)
         bytes.withUnsafeBytes { source.replace(region: MTLRegionMake2D(0, 0, 1_920, 1_080), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: picture.bytesPerRow) }
-        for way in ZoomUpscaling.allCases {
-            guard let enlargement = way.enlargement, enlarger.canDraw(enlargement) else { continue }
-            for frame in 0..<4 {
-                let buffer = try XCTUnwrap(enlarger.queue.makeCommandBuffer())
-                let part = CGRect(x: 0.1 + Double(frame) * 0.07, y: 0.2, width: 0.4, height: 0.4)
-                enlarger.encode(source, part: part, enlargement: enlargement, into: target, on: buffer)
-                buffer.commit()
-                buffer.waitUntilCompleted()
-                try pixels(of: target).write(to: folder.appending(path: "zoom-\(way.rawValue)-\(frame)-1920x1080.bgra"))
+        for (width, height) in [(1_920, 1_080), (600, 450), (333, 777), (1_117, 641), (64, 9)] {
+            let target = try texture(width, height, on: enlarger.device)
+            for way in ZoomUpscaling.allCases {
+                guard let enlargement = way.enlargement, enlarger.canDraw(enlargement) else { continue }
+                for amount in [1.0, 1.02, 1.1, 1.5, 2, 2.5, 3.7, 5] {
+                    // A lens shows as many of the display's pixels as it has, divided by the zoom.
+                    let size = CGSize(width: Double(width) / 1_920 / amount, height: Double(height) / 1_080 / amount)
+                    for (spot, name) in [(CGPoint.zero, "corner"), (CGPoint(x: (1 - size.width) * 0.61, y: (1 - size.height) * 0.37), "middle"), (CGPoint(x: 1 - size.width, y: 1 - size.height), "end")] {
+                        let buffer = try XCTUnwrap(enlarger.queue.makeCommandBuffer())
+                        enlarger.encode(source, part: CGRect(origin: spot, size: size), enlargement: enlargement, into: target, on: buffer)
+                        buffer.commit()
+                        buffer.waitUntilCompleted()
+                        XCTAssertNil(buffer.error)
+                        try pixels(of: target).write(to: folder.appending(path: "zoom-\(way.rawValue)-\(Int(amount * 100))-\(name)-\(width)x\(height).bgra"))
+                    }
+                }
             }
         }
+    }
+
+    private func texture(_ width: Int, _ height: Int, on device: MTLDevice) throws -> MTLTexture {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
+        descriptor.storageMode = .shared
+        return try XCTUnwrap(device.makeTexture(descriptor: descriptor))
     }
 }

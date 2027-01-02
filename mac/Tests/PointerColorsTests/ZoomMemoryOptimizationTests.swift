@@ -164,4 +164,12 @@ struct ZoomMemoryOptimizationTests {
         #expect(!panel.hasShadow)
         #expect(panel.ignoresMouseEvents)
     }
+
+    /// The sharpening works through these one at a time, so a row missed or done twice would show as a line across the zoom.
+    @Test(arguments: [1, 9, 319, 320, 321, 450, 777, 1_080, 1_692, 2_160, 2_880, 4_320])
+    func `Strips cover every row once, and none is too tall`(rows: Int) {
+        let strips = PictureStrips.rows(of: rows)
+        #expect(strips.flatMap { Array($0) } == Array(0..<rows))
+        #expect(strips.allSatisfy { !$0.isEmpty && $0.count <= PictureStrips.height })
+    }
 }

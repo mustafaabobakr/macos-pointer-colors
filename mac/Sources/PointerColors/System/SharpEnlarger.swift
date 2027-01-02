@@ -79,7 +79,7 @@ final class SharpEnlarger {
         let tapered = Self.taperedSharpening(sharpening, scale: scaleY)
         let destination: MPSImage = tapered < 0.01
             ? MPSImage(texture: target, featureChannels: 4)
-            : temporary(like: target, on: buffer, reads: 2)
+            : temporary(width: target.width, height: target.height, on: buffer)
         withUnsafePointer(to: &transform) { transform in
             lanczos.scaleTransform = transform
             lanczos.encode(commandBuffer: buffer, sourceImage: MPSImage(texture: source, featureChannels: 4), destinationImage: destination)
@@ -96,7 +96,8 @@ final class SharpEnlarger {
     }
 
     /// An unsharp mask on an already enlarged `picture`, written to `target`: the picture plus
-    /// `sharpening` times its difference from a blur of it, the blur as wide as 0.8 of `scale` pixels.
+    /// `sharpening` times its difference from a blur of it, the blur as wide as 0.8 of `scale` pixels. Worked out in strips: the blur
+    /// keeps work pictures the size of what it draws, about 95 MB for a whole 4K display at once.
     private func encodeUnsharpMask(_ picture: MPSImage, scale: Double, sharpening: Double, into target: MTLTexture,
                                    on buffer: MTLCommandBuffer) {
         let tapered = Self.taperedSharpening(sharpening, scale: scale)
@@ -110,20 +111,26 @@ final class SharpEnlarger {
             if let temp = picture as? MPSTemporaryImage { temp.readCount = 0 }
             return
         }
-        let blurred = temporary(like: target, on: buffer, reads: 1)
-        blurKernel(sigma: Float(max(scale * 0.8, 1))).encode(commandBuffer: buffer, sourceImage: picture, destinationImage: blurred)
+        let blur = blurKernel(sigma: Float(max(scale * 0.8, 1))), strips = PictureStrips.rows(of: target.height)
         subtract.primaryScale = Float(1 + tapered)
         subtract.secondaryScale = Float(tapered)
-        subtract.encode(commandBuffer: buffer, primaryImage: picture, secondaryImage: blurred,
-                        destinationImage: MPSImage(texture: target, featureChannels: 4))
+        // Each strip reads the picture twice.
+        if let temp = picture as? MPSTemporaryImage { temp.readCount = strips.count * 2 }
+        for strip in strips {
+            // Its memory goes on to the next strip's.
+            let blurred = temporary(width: target.width, height: strip.count, on: buffer)
+            (blur.offset.y, subtract.primaryOffset.y) = (strip.lowerBound, strip.lowerBound)
+            subtract.clipRect = MTLRegionMake2D(0, strip.lowerBound, target.width, strip.count)
+            blur.encode(commandBuffer: buffer, sourceImage: picture, destinationImage: blurred)
+            subtract.encode(commandBuffer: buffer, primaryImage: picture, secondaryImage: blurred,
+                            destinationImage: MPSImage(texture: target, featureChannels: 4))
+        }
     }
 
-    /// A picture the size of `target` that lives only while `buffer` runs, read `reads` times.
-    private func temporary(like target: MTLTexture, on buffer: MTLCommandBuffer, reads: Int) -> MPSTemporaryImage {
-        let descriptor = MPSImageDescriptor(channelFormat: .unorm8, width: target.width, height: target.height, featureChannels: 4)
-        let image = MPSTemporaryImage(commandBuffer: buffer, imageDescriptor: descriptor)
-        image.readCount = reads
-        return image
+    /// A picture that lives only while `buffer` runs, until it has been read once.
+    private func temporary(width: Int, height: Int, on buffer: MTLCommandBuffer) -> MPSTemporaryImage {
+        let descriptor = MPSImageDescriptor(channelFormat: .unorm8, width: width, height: height, featureChannels: 4)
+        return MPSTemporaryImage(commandBuffer: buffer, imageDescriptor: descriptor)
     }
 
     /// The blur for `sigma`, quantized to 0.1 steps so grow/shrink animations reuse the kernel cleanly.
@@ -228,6 +235,17 @@ private struct MetalFXStage {
         self.scaler = scaler
         self.input = input
         self.enlarged = enlarged
+    }
+}
+
+/// A picture's rows in strips, top to bottom, to work on one at a time.
+enum PictureStrips {
+    /// The most rows in a strip. Shorter ones save little more memory and cost more to set up.
+    static let height = 320
+
+    static func rows(of total: Int) -> [Range<Int>] {
+        let count = max((total + height - 1) / height, 1)
+        return (0..<count).map { total * $0 / count..<total * ($0 + 1) / count }
     }
 }
 
