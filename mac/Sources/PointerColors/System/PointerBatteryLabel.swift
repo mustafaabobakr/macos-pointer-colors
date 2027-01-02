@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import SwiftUI
 
 /// The mouse's battery level in a small label just under the pointer, following it.
@@ -9,6 +10,10 @@ import SwiftUI
 final class PointerBatteryLabel {
     private var panel: NSPanel?
     private var monitors: [Any] = []
+    /// It's shown, so it follows the pointer.
+    private var isFollowing = false
+    /// It'll be told when the tap stops or starts.
+    private var isWatchingTap = false
     private var position = BatteryLabelPosition.belowRight
     /// Leads the label ahead of a moving pointer, so it doesn't trail it by a frame.
     private var lead = PointerLead()
@@ -33,8 +38,8 @@ final class PointerBatteryLabel {
     }
 
     private func hide() {
-        monitors.forEach(NSEvent.removeMonitor)
-        monitors = []
+        isFollowing = false
+        updateMonitors()
         MouseEventTap.shared.set(Self.tapID, types: Self.tapTypes, handler: nil)
         settleTimer?.invalidate()
         settleTimer = nil
@@ -44,8 +49,38 @@ final class PointerBatteryLabel {
     }
 
     private func startFollowing() {
-        guard monitors.isEmpty else { return }
-        // Without the tap (no Accessibility), the monitors move it once the move reaches the app.
+        guard !isFollowing else { return }
+        isFollowing = true
+        // With Accessibility, the tap moves the label as soon as the move happens, before any app gets it.
+        MouseEventTap.shared.set(Self.tapID, types: Self.tapTypes, role: .watches) { [weak self] _, event in
+            self?.followAhead(event)
+            return .pass
+        }
+        watchTap()
+    }
+
+    /// Without the tap (no Accessibility), monitors move the label once the move reaches the app. While the tap runs they'd only
+    /// wake the app a second time for each move, so they come and go as it stops and starts.
+    private func watchTap() {
+        guard isFollowing, !isWatchingTap else { return updateMonitors() }
+        isWatchingTap = true
+        withObservationTracking { _ = MouseEventTap.shared.isRunning } onChange: { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.isWatchingTap = false
+                    self?.watchTap()
+                }
+            }
+        }
+        updateMonitors()
+    }
+
+    private func updateMonitors() {
+        let needed = isFollowing && !MouseEventTap.shared.isRunning
+        guard needed == monitors.isEmpty else { return }
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        guard needed else { return }
         let global = NSEvent.addGlobalMonitorForEvents(matching: Self.events) { [weak self] _ in
             MainActor.assumeIsolated { self?.followWithoutTap() }
         }
@@ -54,11 +89,8 @@ final class PointerBatteryLabel {
             return event
         }
         monitors = [global, local].compactMap { $0 }
-        // With Accessibility, the tap moves the label as soon as the move happens, before any app gets it.
-        MouseEventTap.shared.set(Self.tapID, types: Self.tapTypes, role: .watches) { [weak self] _, event in
-            self?.followAhead(event)
-            return .pass
-        }
+        // Moves between the tap's end and now were heard by nobody.
+        follow()
     }
 
     /// Places the label where the pointer will be when this frame reaches the screen, and sets it
