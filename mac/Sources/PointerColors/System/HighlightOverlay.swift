@@ -24,15 +24,17 @@ final class HighlightOverlay {
     /// The displays the windows were made for.
     private var builtLayout: ScreenLayout?
     /// The windows are on screen; they're ordered out while nothing is drawn.
-    private var windowsShown = false
+    private var windowsShown = false { didSet { if windowsShown != oldValue { watchMoves() } } }
     /// When something was last drawn, so the windows stay until it has faded.
     private var lastDrawn: TimeInterval = 0
     /// Each display's layers, with the display's frame in global coordinates.
     private var displays: [DisplayLayers] = []
     private var monitors: [Any] = []
+    /// Hear plain moves, which come by the hundred, only while one matters.
+    private var moveMonitors: [Any] = []
     private var lostReleaseTimer: Timer?
     /// The windows are catching the mouse so a drag with the laser's keys held draws instead of reaching the app below.
-    private var isCapturing = false
+    private var isCapturing = false { didSet { if isCapturing != oldValue { watchMoves() } } }
     /// The tap took the press that started this laser drag, so it also takes the drag and the release.
     private var tapOwnsDrag = false
     private var isWatchingTap = false
@@ -56,9 +58,15 @@ final class HighlightOverlay {
     var zoomedArea: () -> CGRect? = { nil }
     private var isDrawing = false { didSet { reportHold() } }
     /// The laser's keys are held, so a drag would draw.
-    private var keysArmLaser = false { didSet { reportHold() } }
+    private var keysArmLaser = false {
+        didSet {
+            reportHold()
+            if keysArmLaser != oldValue { watchMoves() }
+        }
+    }
 
-    private static let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged,
+    /// Everything but plain moves, which `watchMoves` sees to.
+    private static let events: NSEvent.EventTypeMask = [.leftMouseDragged, .rightMouseDragged,
                                                         .otherMouseDragged, .leftMouseDown, .rightMouseDown,
                                                         .otherMouseDown, .leftMouseUp, .rightMouseUp,
                                                         .otherMouseUp, .flagsChanged]
@@ -102,6 +110,7 @@ final class HighlightOverlay {
         if settings.isActive { start() } else { stop() }
         watchTap()
         watchFollow()
+        watchMoves()
     }
 
     /// While anything is on, the tap moves the ring, the long-press ring and the hole under the
@@ -122,6 +131,27 @@ final class HighlightOverlay {
     }
 
     private static let followID = "highlightFollow"
+
+    /// Hears plain moves only while one can change something. Nothing is drawn most of the time, and waking the app for every
+    /// move then was nearly all the highlight cost.
+    private func watchMoves() {
+        // The tap's hook only moves what the windows show.
+        tap.pause(Self.followID, !windowsShown)
+        let keysMatter = settings.laserNeedsKeys && settings.laserDraws(keysHeld: true)
+        let needed = Self.needsMoves(isActive: settings.isActive, isShowing: windowsShown,
+                                     followsAlways: settings.showsRing || settings.laserDotShows(drawing: false),
+                                     keysAreHeld: keysArmLaser || isCapturing, mustLookForKeys: keysMatter && !tap.isTrusted)
+        guard needed == moveMonitors.isEmpty else { return }
+        moveMonitors.forEach(NSEvent.removeMonitor)
+        moveMonitors = needed ? monitors(for: .mouseMoved) : []
+    }
+
+    /// Something is drawn, or the ring or the laser's dot follows the pointer all the time, or the laser's keys are down, so that a
+    /// release that went unseen shows at the next move. `mustLookForKeys`: macOS may tell only an app with Accessibility about keys
+    /// pressed in others, so without it each move looks whether the laser's are held.
+    nonisolated static func needsMoves(isActive: Bool, isShowing: Bool, followsAlways: Bool, keysAreHeld: Bool, mustLookForKeys: Bool) -> Bool {
+        isActive && (isShowing || followsAlways || keysAreHeld || mustLookForKeys)
+    }
 
     /// Where the arrow is on screen for `event`. A zoom that stays put sends events on to what it shows
     /// under the arrow, so what's drawn on screen reads the event as it came.
@@ -164,14 +194,19 @@ final class HighlightOverlay {
         if settings.showsRing { showWindows() }
         syncIdleTimer()
         guard monitors.isEmpty else { return }
-        let global = NSEvent.addGlobalMonitorForEvents(matching: Self.events) { [weak self] event in
+        monitors = monitors(for: Self.events)
+    }
+
+    /// Hands events over other apps, and over this app's own windows, to `handle`.
+    private func monitors(for events: NSEvent.EventTypeMask) -> [Any] {
+        let global = NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event.type) }
         }
-        let local = NSEvent.addLocalMonitorForEvents(matching: Self.events) { [weak self] event in
+        let local = NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event.type) }
             return event
         }
-        monitors = [global, local].compactMap { $0 }
+        return [global, local].compactMap { $0 }
     }
 
     private var needsIdleTimer: Bool {

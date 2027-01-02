@@ -43,7 +43,9 @@ final class MouseEventTap {
     @ObservationIgnored private(set) var unmoved: CGEvent?
     /// Hooks that never change or drop an event.
     @ObservationIgnored private var watchingIDs: Set<String> = []
-    @ObservationIgnored private var taps: [(port: CFMachPort, source: CFRunLoopSource)] = []
+    /// Hooks that have nothing to do for now.
+    @ObservationIgnored private var pausedIDs: Set<String> = []
+    @ObservationIgnored private var taps: [(port: CFMachPort, source: CFRunLoopSource, answers: Bool)] = []
     @ObservationIgnored private var trustTimer: Timer?
 
     private init() {}
@@ -57,7 +59,17 @@ final class MouseEventTap {
         handlers[id] = handler.map { (types, $0) }
         if runsFirst, handler != nil { firstIDs.insert(id) } else { firstIDs.remove(id) }
         if onlyWatches, handler != nil { watchingIDs.insert(id) } else { watchingIDs.remove(id) }
+        if handler == nil { pausedIDs.remove(id) }
         rebuild()
+    }
+
+    /// A paused hook that only watches may get nothing. Once every one of them is paused the listening tap is switched off, so
+    /// mouse moves don't wake the app at all. Quick enough for every click, unlike `set`, which makes the taps again.
+    func pause(_ id: String, _ isPaused: Bool) {
+        guard isPaused != pausedIDs.contains(id) else { return }
+        if isPaused { pausedIDs.insert(id) } else { pausedIDs.remove(id) }
+        let listens = needsListening
+        for tap in taps where !tap.answers { CGEvent.tapEnable(tap: tap.port, enable: listens) }
     }
 
     /// Shows the system prompt, then opens Privacy & Security › Accessibility.
@@ -83,7 +95,18 @@ final class MouseEventTap {
             removeTap()
             return waitForTrust()
         }
+        if !needsListening { taps.filter { !$0.answers }.forEach { CGEvent.tapEnable(tap: $0.port, enable: false) } }
         isRunning = true
+    }
+
+    private var needsListening: Bool {
+        Self.needsListening(to: handlers.map { ($0.value.types, watchingIDs.contains($0.key), pausedIDs.contains($0.key)) })
+    }
+
+    /// Whether anyone is left for the listening tap to tell: a hook that isn't paused, watching a type that no hook answers.
+    nonisolated static func needsListening(to hooks: [(types: [CGEventType], onlyWatches: Bool, isPaused: Bool)]) -> Bool {
+        let answered = answeredTypes(of: hooks.map { ($0.types, $0.onlyWatches) })
+        return hooks.contains { $0.onlyWatches && !$0.isPaused && !answered.isSuperset(of: $0.types) }
     }
 
     /// The types some hook may change or drop, so macOS has to wait for the answer.
@@ -100,7 +123,7 @@ final class MouseEventTap {
                                            eventsOfInterest: mask, callback: Self.callback, userInfo: context),
               let source = CFMachPortCreateRunLoopSource(nil, port, 0) else { return false }
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        taps.append((port, source))
+        taps.append((port, source, options == .defaultTap))
         return true
     }
 
@@ -121,7 +144,7 @@ final class MouseEventTap {
     /// Ends the taps for good. Only switching it off would leave it registered with macOS for as
     /// long as the app runs, one more with every rebuild.
     private func removeTap() {
-        for (port, source) in taps {
+        for (port, source, _) in taps {
             CGEvent.tapEnable(tap: port, enable: false)
             CFMachPortInvalidate(port)
             CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
@@ -157,7 +180,9 @@ final class MouseEventTap {
 
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            taps.forEach { CGEvent.tapEnable(tap: $0.port, enable: true) }
+            // Also sent when the app switches the listening tap off itself, which must stay off.
+            let listens = needsListening
+            for tap in taps where tap.answers || listens { CGEvent.tapEnable(tap: tap.port, enable: true) }
             return Unmanaged.passUnretained(event)
         }
         guard event.getIntegerValueField(.eventSourceUserData) != Self.syntheticMarker else {
