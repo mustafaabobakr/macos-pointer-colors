@@ -13,7 +13,9 @@ import ScreenCaptureKit
 /// has a zoom of its own (`DisplayZooms`), which stays on it while the pointer visits the others.
 @MainActor
 final class ScreenZoom {
-    private(set) var isZoomed = false
+    private(set) var isZoomed = false { didSet { if isZoomed, !oldValue { onZoomIn?() } } }
+    /// Called as it zooms in, before anything shows.
+    var onZoomIn: (() -> Void)?
     var amount = MagicMouseZoom.defaultAmount
     var style = ZoomStyle.wholeScreen
     /// The lens's width and height, in points.

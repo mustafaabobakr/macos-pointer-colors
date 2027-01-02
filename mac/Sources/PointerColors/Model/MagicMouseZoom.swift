@@ -220,6 +220,7 @@ final class MagicMouseZoom {
         lightestTap = Double(limits.lightest)
         doubleTap.limits = limits
         zooms.make = { [weak self] in self?.makeZoom() ?? ScreenZoom() }
+        zooms.onZoomIn = { [weak self] in self?.pausePointerEventsSoon() }
         touches.onFrame = { [weak self] fingers, time, size in self?.frame(fingers: fingers, at: time, size: size) }
         update()
     }
@@ -334,25 +335,46 @@ final class MagicMouseZoom {
                                                        .rightMouseDown, .rightMouseUp, .rightMouseDragged,
                                                        .otherMouseDown, .otherMouseUp, .otherMouseDragged, .scrollWheel]
 
-    /// Hears the pointer's events while a zoom may stay put, and scrolls while they may slide it.
+    /// Hears the pointer's events while a zoom may stay put, and scrolls while they may slide it. The hooks are paused until a
+    /// display is zoomed in, so moves, clicks and scrolls wait for the app only while there's something to do with them.
     private func watchPointerEvents() {
         let sends = sendsToView && !ScreenshotRenderer.isRendering
         if !sends { PointerSpot.arrow = nil }
-        tap.set(Key.sendToView, types: Self.pointerEvents, runsFirst: true, handler: sends ? { [weak self] _, event in
+        let isPaused = !needsPointerEvents
+        tap.set(Key.sendToView, types: Self.pointerEvents, runsFirst: true, role: .answersAtTimes, isPaused: isPaused, handler: sends ? { [weak self] _, event in
             self?.sendToView(event)
             return .pass
         } : nil)
         let listens = slidesWithScrolls && !ScreenshotRenderer.isRendering
-        tap.set(Key.scrollSlide, types: [.scrollWheel], handler: listens ? { [weak self] _, event in
+        tap.set(Key.scrollSlide, types: [.scrollWheel], role: .answersAtTimes, isPaused: isPaused, handler: listens ? { [weak self] _, event in
             self?.slide(with: event)
             return .pass
         } : nil)
     }
 
+    /// A display is zoomed in, or was until now and the next event still has to put `PointerSpot.arrow` right.
+    private var needsPointerEvents: Bool { zooms.isZoomed || PointerSpot.arrow != nil }
+
+    /// Hooks in as a display zooms in, and out at the first event after the last one zoomed out. Once the event at hand is done
+    /// with: a hook can't come or go while one is being answered. A zoom shows nothing before its first picture of the screen has
+    /// come, which takes longer.
+    private func pausePointerEventsSoon() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let isPaused = !needsPointerEvents
+            tap.pause(Key.sendToView, isPaused)
+            tap.pause(Key.scrollSlide, isPaused)
+        }
+    }
+
     /// macOS's arrow stays where it is while the zoom shows another part of the screen under it, so
     /// the event goes to the spot the zoom shows there: a click lands on what it shows.
     private func sendToView(_ event: CGEvent) {
-        guard let spot = zooms.shownSpot(at: event.location) else { return PointerSpot.arrow = nil }
+        guard let spot = zooms.shownSpot(at: event.location) else {
+            PointerSpot.arrow = nil
+            if !zooms.isZoomed { pausePointerEventsSoon() }
+            return
+        }
         PointerSpot.arrow = PointerSpot.screenPoint(fromEvent: event.location)
         event.location = spot
     }
