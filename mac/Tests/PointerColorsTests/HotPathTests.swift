@@ -50,6 +50,34 @@ struct HotPathTests {
         #expect(Self.paths(view).allSatisfy { $0 != nil })
     }
 
+    /// A long trail is drawn in two parts while it grows. Done, it's the one shape per part it always was, whatever ends it.
+    @MainActor
+    @Test(arguments: LaserLook.allCases)
+    func `A long laser trail ends as one whole shape`(look: LaserLook) throws {
+        let style = Self.laserStyle(look), frame = CGRect(x: 0, y: 0, width: 2_000, height: 800)
+        let points = (0...400).map { CGPoint(x: 50 + Double($0) * 4, y: 400 + sin(Double($0) * 0.1) * 200) }
+        let view = LaserLayerView(frame: frame)
+        view.startStroke(at: points[0], style: style, time: 0)
+        for (step, point) in points.enumerated().dropFirst() { view.extendStroke(to: point, style: style, time: Double(step) / 125) }
+        let stroke = try #require(view.layer?.sublayers?.last), growing = Self.paths(view)
+        #expect(stroke.sublayers?.allSatisfy { $0.sublayers?.count == 1 } == true, "Parted while it grows")
+        view.joinStroke()
+        #expect(stroke.sublayers?.allSatisfy { $0.sublayers == nil && $0.opacity == 1 } == true)
+        // Every part reaches the newest point again.
+        for (whole, part) in zip(Self.paths(view), growing) {
+            let whole = try #require(whole), part = try #require(part)
+            #expect(whole.boundingBox.maxX > part.boundingBox.maxX)
+            #expect(whole.boundingBox.minX == part.boundingBox.minX)
+        }
+        let colors = stroke.sublayers?.map { ($0 as? CAShapeLayer).flatMap { look == .classic ? $0.strokeColor : $0.fillColor }?.alpha }
+        #expect(colors == style.laserTrailParts.map { CGFloat($0.opacity) })
+        // Going on after that parts it again, and the release makes it whole.
+        for step in 401...600 { view.extendStroke(to: CGPoint(x: 50 + Double(step) * 3, y: 300), style: style, time: Double(step) / 125) }
+        #expect(stroke.sublayers?.allSatisfy { $0.sublayers?.count == 1 } == true)
+        view.finishStroke(style: style)
+        #expect(stroke.sublayers?.allSatisfy { $0.sublayers == nil } == true)
+    }
+
     // MARK: Magic Mouse
 
     @MainActor

@@ -14,16 +14,17 @@ struct FrostBurstLayers {
     let burst: FrostBurst
     let colors: FrostColors
     let duration: Double
-    private let begin = CACurrentMediaTime()
+    private let begin: CFTimeInterval
 
-    init(style: HighlightStyle) {
+    init(style: HighlightStyle, begin: CFTimeInterval = CACurrentMediaTime()) {
+        self.begin = begin
         burst = style.frost
         colors = style.frostColors
         duration = style.pulseDuration
     }
 
-    /// Adds one burst at `point` to `parent`, and removes it once it has played.
-    func add(to parent: CALayer, at point: CGPoint, flash: Bool, shards: Int) {
+    /// Adds one burst at `point` to `parent`, and removes it once it has played. `seed` scatters its shards.
+    func add(to parent: CALayer, at point: CGPoint, flash: Bool, shards: Int, seed: UInt64 = .random(in: .min ... .max)) {
         let burstLayer = CALayer()
         burstLayer.position = point
         CATransaction.begin()
@@ -31,7 +32,6 @@ struct FrostBurstLayers {
         if flash { addFlash(to: burstLayer) }
         addCenter(to: burstLayer)
         addRing(to: burstLayer)
-        let seed = UInt64.random(in: .min ... .max)
         FrostBurst.shards(count: shards, seed: seed).forEach { addShard($0, to: burstLayer) }
         parent.addSublayer(burstLayer)
         CATransaction.commit()
@@ -108,6 +108,9 @@ struct FrostBurstLayers {
         piece.shadowOpacity = 0.9
         piece.shadowRadius = max(side * 0.25, 1.5)
         piece.shadowOffset = .zero
+        // The glow's outline is the solid shard's own. Without it, macOS draws each shard off screen on every frame to find it, for a
+        // glow that's at most a shade apart at the shard's edge.
+        piece.shadowPath = piece.path
         piece.opacity = 0
         if let facet = shard.facet(side: side) {
             let shade = CAShapeLayer()

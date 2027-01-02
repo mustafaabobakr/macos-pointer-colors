@@ -7,6 +7,8 @@ import AppKit
 final class DisplayZooms {
     /// Makes a new display's zoom with the current settings.
     var make: () -> ScreenZoom = { ScreenZoom() }
+    /// Called as a display zooms in, before anything shows.
+    var onZoomIn: (() -> Void)?
     private var zooms: [CGDirectDisplayID: ScreenZoom] = [:]
 
     /// The zoom of the display under the pointer, made the first time it's needed.
@@ -16,6 +18,7 @@ final class DisplayZooms {
         if let zoom = zooms[id] { return zoom }
         let zoom = make()
         zoom.onFinished = { [weak self] in self?.releaseIdleCaches() }
+        zoom.onZoomIn = { [weak self] in self?.onZoomIn?() }
         zooms[id] = zoom
         return zoom
     }
@@ -31,6 +34,9 @@ final class DisplayZooms {
         guard let id = NSScreen.screens.first(where: { $0.frame.contains(mouse) })?.displayID else { return false }
         return zooms[id]?.isZoomed == true
     }
+
+    /// Whether any display is zoomed in.
+    var isZoomed: Bool { zooms.values.contains(where: \.isZoomed) }
 
     /// What the zoom on the display at `point` (global event coordinates) shows there, if it stays
     /// put and is zoomed in.

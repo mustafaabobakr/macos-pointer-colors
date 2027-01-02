@@ -7,26 +7,29 @@ struct LocatorPreview: View {
     let look: LocatorLook
     let pair: PointerPair
     let pointerScale: Double
-    @State private var startedAt: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appTextScale) private var scale
 
     /// The rest between plays, in seconds.
-    private static let rest = 1.0
+    static let rest = 1.0
 
     var body: some View {
-        TimelineView(.animation(paused: startedAt == nil)) { timeline in
-            Canvas { context, size in
-                draw(in: &context, size: size, now: timeline.date)
-            }
+        ring
+            .background(Color(white: 0.12))
+            .overlay { pointer }
+            .frame(maxWidth: .infinity)
+            .frame(height: look.side(pointerScale: pointerScale))
+            .clipShape(RoundedRectangle(cornerRadius: 12 * scale, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    /// A feature clip is drawn offscreen, where a ring that Core Animation plays wouldn't show.
+    @ViewBuilder private var ring: some View {
+        if ScreenshotRenderer.isRendering {
+            DrawnLocatorRing(look: look, pair: pair, pointerScale: pointerScale, reduceMotion: reduceMotion)
+        } else {
+            LocatorRing(look: look, pair: pair, pointerScale: pointerScale, reduceMotion: reduceMotion)
         }
-        .background(Color(white: 0.12))
-        .overlay { pointer }
-        .frame(maxWidth: .infinity)
-        .frame(height: look.side(pointerScale: pointerScale))
-        .clipShape(RoundedRectangle(cornerRadius: 12 * scale, style: .continuous))
-        .accessibilityHidden(true)
-        .task(id: look) { await play() }
     }
 
     /// The pointer with its tip in the middle, where the ring closes, as large as on screen.
@@ -37,13 +40,31 @@ struct LocatorPreview: View {
             .frame(width: width)
             .offset(x: width / 2 - 3 * unit, y: width * 30 / 48 - 2 * unit)
     }
+}
+
+/// The ring drawn by the app, frame by frame. Each frame sends SwiftUI through the page again, so only clips use it.
+private struct DrawnLocatorRing: View {
+    let look: LocatorLook
+    let pair: PointerPair
+    let pointerScale: Double
+    let reduceMotion: Bool
+    @State private var startedAt: Date?
+
+    var body: some View {
+        TimelineView(.animation(paused: startedAt == nil)) { timeline in
+            Canvas { context, size in
+                draw(in: &context, size: size, now: timeline.date)
+            }
+        }
+        .task(id: look) { await play() }
+    }
 
     private func play() async {
         while !Task.isCancelled {
             startedAt = .now
             try? await Task.sleep(for: .seconds(look.duration))
             startedAt = nil
-            try? await Task.sleep(for: .seconds(Self.rest))
+            try? await Task.sleep(for: .seconds(LocatorPreview.rest))
         }
     }
 

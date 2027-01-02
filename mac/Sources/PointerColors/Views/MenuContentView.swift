@@ -10,10 +10,7 @@ struct MenuContentView: View {
         VStack(alignment: .leading, spacing: 14) {
             if model.needsFullDiskAccess { PermissionBanner(model: model) }
             if model.menuShowsCurrentPair {
-                MenuCard {
-                    MenuHeaderSection(pair: model.selectedPair, pointerScale: model.scale, textScale: scale,
-                                      statusMessage: model.status.message, onCopyHex: model.copyHex(outline:))
-                }
+                MenuCard { MenuHeaderSection(model: model, textScale: scale) }
                 .featureSpot("current-pair")
             }
             MenuCard("POINTER SIZE") {
@@ -21,7 +18,7 @@ struct MenuContentView: View {
             }
             .featureSpot("pointer-size")
             MenuCard("PREVIEW") {
-                VisibilityPreviews(pair: model.selectedPair, pointerScale: model.scale)
+                MenuPreviewSection(model: model)
                 // The header shows it when it's on.
                 if !model.menuShowsCurrentPair { ContrastWarning(pair: model.selectedPair) }
             }
@@ -63,8 +60,7 @@ struct MenuContentView: View {
             }
             .disabled(model.needsFullDiskAccess)
             MenuCard("HIGHLIGHT") {
-                MenuHighlightSection(highlight: model.highlight, pair: model.selectedPair,
-                                     pointerScale: model.scale, imageHeight: 64 * scale)
+                MenuHighlightSection(model: model, imageHeight: 64 * scale)
             }
             .featureSpot("menu-highlight")
             Divider()
@@ -205,16 +201,23 @@ private struct MenuPairGridSection: View {
     }
 }
 
+/// The sections below read the pointer's size themselves, so dragging the size slider updates them and not the whole menu.
+private struct MenuPreviewSection: View {
+    let model: AppModel
+
+    var body: some View {
+        VisibilityPreviews(pair: model.selectedPair, pointerScale: model.scale)
+    }
+}
+
 private struct MenuHighlightSection: View {
-    let highlight: PointerHighlight
-    let pair: PointerPair
-    let pointerScale: Double
+    let model: AppModel
     let imageHeight: CGFloat
 
     var body: some View {
-        HighlightPreviewCards(highlight: highlight,
-                              style: HighlightStyle(settings: highlight, pair: pair, pointerScale: pointerScale),
-                              pair: pair, imageHeight: imageHeight)
+        HighlightPreviewCards(highlight: model.highlight,
+                              style: HighlightStyle(settings: model.highlight, pair: model.selectedPair, pointerScale: model.scale),
+                              pair: model.selectedPair, imageHeight: imageHeight)
     }
 }
 
@@ -407,20 +410,19 @@ private struct DisplaySizeRow: View {
     }
 }
 
-/// Narrow-input header subview so unrelated popover state doesn't re-evaluate it.
+/// Reads the pair, size and status itself, so neither they nor unrelated popover state run more than they must.
 private struct MenuHeaderSection: View {
-    let pair: PointerPair
-    let pointerScale: Double
+    let model: AppModel
     let textScale: CGFloat
-    let statusMessage: String
-    let onCopyHex: (Bool) -> Void
+
+    private var pair: PointerPair { model.selectedPair }
 
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
                 RoundedRectangle(cornerRadius: 12).fill(Color(white: 0.96))
                 PointerGlyph(pair: pair, lineWidth: 1.8)
-                    .frame(height: (16 + 12 * pointerScale) * textScale)
+                    .frame(height: (16 + 12 * model.scale) * textScale)
             }
             .frame(width: 104 * textScale, height: 104 * textScale)
 
@@ -430,10 +432,10 @@ private struct MenuHeaderSection: View {
                     if BuildInfo.current.isLocal { LocalBuildTag() }
                 }
                 HStack(spacing: 6) {
-                    HexButton(label: String(localized: "Outline"), color: pair.outline) { onCopyHex(true) }
-                    HexButton(label: String(localized: "Fill"), color: pair.fill) { onCopyHex(false) }
+                    HexButton(label: String(localized: "Outline"), color: pair.outline) { model.copyHex(outline: true) }
+                    HexButton(label: String(localized: "Fill"), color: pair.fill) { model.copyHex(outline: false) }
                 }
-                Text(statusMessage)
+                Text(model.status.message)
                     .appFont(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

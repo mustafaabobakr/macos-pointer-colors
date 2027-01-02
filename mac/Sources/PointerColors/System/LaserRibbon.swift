@@ -39,7 +39,9 @@ struct LaserPace {
 /// A GoodNotes trail's shape, one path per layer size. Each point's width is the average of the
 /// pace's widths within `reach` points of travel on either side, so thick and thin parts blend
 /// into each other without lagging behind the pointer. Points that far behind the newest one are
-/// settled into fixed ribbons; only the stretch after them is redrawn as the trail grows.
+/// settled into fixed ribbons; only the stretch after them is redrawn as the trail grows. A long trail is
+/// drawn in two parts, all of it up to some settled point and the stretch since, so only the short one is drawn again
+/// at every point.
 final class LaserTrailShape {
     /// Matched by eye against GoodNotes on a recorded stroke: shorter left steps where thin met
     /// thick, longer spread thickness into the thin part before a slow corner.
@@ -53,6 +55,8 @@ final class LaserTrailShape {
     private var along: [Double] = []
     private let settled: [LaserRibbon]
     private var settledCount = 0
+    /// The settled points since `split`, going on from the point it ended on; nil until the first.
+    private var recent: [LaserRibbon]?
     /// The paths through the points so far, until another is added.
     private var drawnPaths: [CGPath]?
 
@@ -92,9 +96,32 @@ final class LaserTrailShape {
         drawnPaths = nil
     }
 
+    /// Parts the trail at its last settled point: one path per size for everything up to there. `pathsSinceSplit` has the rest.
+    func split() -> [CGPath] {
+        guard settledCount > 0 else { return sizes.map { _ in CGMutablePath() } }
+        recent = ribbons(from: settledCount - 1)
+        return settled.map { $0.path.copy() ?? $0.path }
+    }
+
+    /// One path per size from where the trail was last split to its newest point.
+    var pathsSinceSplit: [CGPath] {
+        guard let recent else { return paths }
+        // The disc the newest stretch goes on from is drawn already, in the rest of the trail or in `recent`.
+        return joined(recent, ribbons(from: settledCount - 1))
+    }
+
     private func makePaths() -> [CGPath] {
         guard !points.isEmpty else { return sizes.map { _ in CGMutablePath() } }
-        return zip(settled, tail()).map { settledRibbon, tailRibbon in
+        let tail = sizes.map { _ in LaserRibbon() }
+        // From the last settled point, so they join.
+        if settledCount > 0 { addPoint(settledCount - 1, to: tail) }
+        return joined(settled, tail)
+    }
+
+    /// The ribbons of settled points with the newest stretch added, which goes on from `tail`.
+    private func joined(_ ribbons: [LaserRibbon], _ tail: [LaserRibbon]) -> [CGPath] {
+        for index in settledCount..<points.count { addPoint(index, to: tail) }
+        return zip(ribbons, tail).map { settledRibbon, tailRibbon in
             let path = settledRibbon.path.mutableCopy() ?? CGMutablePath()
             path.addPath(tailRibbon.path)
             return path
@@ -106,15 +133,15 @@ final class LaserTrailShape {
         let newest = along.last ?? 0
         while settledCount < points.count, newest - along[settledCount] >= Self.reach {
             addPoint(settledCount, to: settled)
+            if let recent { addPoint(settledCount, to: recent) }
             settledCount += 1
         }
     }
 
-    /// Ribbons from the last settled point, so they join it, to the newest.
-    private func tail() -> [LaserRibbon] {
-        let ribbons = sizes.map { _ in LaserRibbon() }
-        for index in max(settledCount - 1, 0)..<points.count { addPoint(index, to: ribbons) }
-        return ribbons
+    /// Empty ribbons that go on from point `index`, which the trail up to there has drawn.
+    private func ribbons(from index: Int) -> [LaserRibbon] {
+        let share = blended(index)
+        return sizes.indices.map { LaserRibbon(from: points[index], width: share * sizes[$0] + rims[$0]) }
     }
 
     private func addPoint(_ index: Int, to ribbons: [LaserRibbon]) {
@@ -155,8 +182,13 @@ final class LaserRibbon {
         for (point, width) in zip(points, widths) { add(point, width: width) }
     }
 
+    /// An empty ribbon that goes on from `point`, drawn elsewhere.
+    init(from point: CGPoint, width: Double) { last = (point, Self.radius(width)) }
+
+    private static func radius(_ width: Double) -> Double { max(width / 2, 0.25) }
+
     func add(_ point: CGPoint, width: Double) {
-        let radius = max(width / 2, 0.25)
+        let radius = Self.radius(width)
         path.addArc(center: point, radius: radius, startAngle: 0, endAngle: 2 * .pi, clockwise: false)
         path.closeSubpath()
         if let last { join(last.point, last.radius, point, radius) }

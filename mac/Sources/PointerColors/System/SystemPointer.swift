@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 enum SystemPointerError: LocalizedError, Equatable {
     /// macOS refused the write to `com.apple.universalaccess`; the app needs Full Disk Access.
@@ -50,11 +51,24 @@ struct SystemPointer {
     /// instead, so a clip shows the pair that was just picked.
     private let isReadOnly = ScreenshotRenderer.isRendering
     nonisolated(unsafe) private static var rendered: (outline: RGBA, fill: RGBA, scale: Double?)?
-    /// The size under a press: while a press has the pointer shrunk, it's the size reported and saved.
-    nonisolated(unsafe) private static var pressedFrom: Double?
-    /// Active scale above `systemMaximumScale`, kept live when `universalAccessd` reloads prefs.
-    nonisolated(unsafe) private static var oversizedScale: Double?
-    /// Short-lived watcher on a dedicated queue so main-thread layout never starves it.
+    /// Sizes the watcher's queue reads while the main thread changes them, so each goes through one lock.
+    private struct LiveSizes {
+        /// The size under a press: while a press has the pointer shrunk, it's the size reported and saved.
+        var pressedFrom: Double?
+        /// Active scale above `systemMaximumScale`, kept live when `universalAccessd` reloads prefs.
+        var oversized: Double?
+    }
+
+    private static let live = OSAllocatedUnfairLock(initialState: LiveSizes())
+    private static var pressedFrom: Double? {
+        get { live.withLock { $0.pressedFrom } }
+        set { live.withLock { $0.pressedFrom = newValue } }
+    }
+    private static var oversizedScale: Double? {
+        get { live.withLock { $0.oversized } }
+        set { live.withLock { $0.oversized = newValue } }
+    }
+    /// Short-lived watcher on a dedicated queue so main-thread layout never starves it. Touched only on that queue.
     nonisolated(unsafe) private static var oversizedWatcher: DispatchSourceTimer?
     private static let oversizedQueue = DispatchQueue(label: "com.pointercolors.oversized-scale", qos: .userInteractive)
 
@@ -147,9 +161,10 @@ struct SystemPointer {
     /// a dedicated queue for 800 ms so main-thread work never starves it, then stops completely (0% idle CPU).
     private func reapplyOversizedScale(_ target: Double) {
         let access = universalAccess
+        // Set here and not on the queue, where it could come after a smaller size had already cleared it.
+        Self.oversizedScale = target
         Self.oversizedQueue.async {
             Self.oversizedWatcher?.cancel()
-            Self.oversizedScale = target
             let deadline = ProcessInfo.processInfo.systemUptime + 0.8
             let timer = DispatchSource.makeTimerSource(queue: Self.oversizedQueue)
             timer.schedule(deadline: .now() + .milliseconds(2), repeating: .milliseconds(2), leeway: .nanoseconds(0))

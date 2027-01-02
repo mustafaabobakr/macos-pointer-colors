@@ -359,6 +359,9 @@
 "The changelog isn't in this build." = "سجل التغييرات غير موجود في هذه النسخة.";
 "Releases Page" = "صفحة الإصدارات";
 "This version" = "هذا الإصدار";
+"View on GitHub" = "العرض على GitHub";
+"View %@ on GitHub" = "عرض %@ على GitHub";
+"Opens this release, with its images and download, in your browser." = "يفتح هذا الإصدار، مع صوره وملف تنزيله، في متصفحك.";
 
 /* About: GitHub star */
 "Like Pointer Colors? A star on GitHub helps more people discover it and makes a real difference to its development." = "هل أعجبك Pointer Colors؟ نجمة على GitHub تساعد مزيدًا من الناس على اكتشافه وتُحدث فرقًا حقيقيًا في تطويره.";

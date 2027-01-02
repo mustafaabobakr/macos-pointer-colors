@@ -6,17 +6,35 @@ import SwiftUI
 /// space, so no row shows past the card's edge on the way. In a `SettingsStack` (every card and
 /// page), the gap before it opens and closes with it. Animated when the change is, as by a
 /// `revealing()` binding, and a Reveal inside another one moves with it.
+///
+/// Its rows are made after the page is up, in a quiet moment or when they're first needed, then kept. So a page with much hidden opens
+/// without waiting for any of it, and showing them still starts at once.
 struct Reveal<Content: View>: View {
     let isShown: Bool
     /// The gap between its own rows, before Text size: 13, as in a card.
     var spacing: CGFloat = 13
     @ViewBuilder var content: Content
     @Environment(\.appTextScale) private var scale
+    @Environment(\.settingsFocus) private var focus
+    /// Its rows have been made.
+    @State private var isMade = false
+    /// Its place among what waits for a quiet moment.
+    @State private var id = UUID()
+
+    /// Shown, or a search result is about to scroll to a card that may be in it. A feature clip finds its rows before they show.
+    private var needsRows: Bool { isShown || isMade || focus != nil || FeatureSpots.isRecording }
 
     var body: some View {
         RevealLayout(shown: isShown ? 1 : 0) {
-            SettingsStack(spacing: spacing * scale) { content }
+            if needsRows {
+                // They come with the space that opens, never with a fade of their own.
+                SettingsStack(spacing: spacing * scale) { content }.transition(.identity)
+            }
         }
+        .onChange(of: needsRows, initial: true) {
+            if needsRows { isMade = true } else { QuietMoments.shared.add(id) { isMade = true } }
+        }
+        .onDisappear { QuietMoments.shared.remove(id) }
         .clipped()
         .opacity(isShown ? 1 : 0)
         .allowsHitTesting(isShown)

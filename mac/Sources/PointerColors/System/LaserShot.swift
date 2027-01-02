@@ -44,7 +44,7 @@ struct LaserShot {
     func take() async {
         do {
             let image = try await capture()
-            try deliver(image)
+            try await LaserShotDeliveries.shared.add(image) { try handOver($0) }
         } catch {
             Self.log.error("Laser screenshot failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -83,16 +83,13 @@ struct LaserShot {
         return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
     }
 
-    // MARK: Deliver
+    // MARK: Hand over
 
     @MainActor
-    private func deliver(_ image: CGImage) throws {
-        guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-            throw Failure.noImage
-        }
+    func handOver(_ png: Data, to pasteboard: NSPasteboard = .general) throws {
         if copies {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setData(png, forType: .png)
+            pasteboard.clearContents()
+            pasteboard.setData(png, forType: .png)
         }
         // Opened without saving: kept in the app's own folder, which Preferences can show and empty.
         guard let folder = try folder.map(Self.prepared) ?? (opener == .none ? nil : LaserShotStore().prepared()) else { return }

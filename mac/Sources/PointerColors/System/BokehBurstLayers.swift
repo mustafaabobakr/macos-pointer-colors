@@ -5,7 +5,8 @@ import QuartzCore
 /// The Bokeh pulse as Core Animation layers: every part's keyframes are sampled from `BokehBurst`,
 /// the same timeline the Preferences preview draws, and handed to Core Animation to play. The
 /// softness comes from a Core Image blur on each layer, so the hosting view needs
-/// `layerUsesCoreImageFilters`.
+/// `layerUsesCoreImageFilters`. With Blur at 0 no layer gets the filter: one of 0 took two to three times the graphics time, for
+/// curved edges a shade apart that can't be told from these even enlarged.
 @MainActor
 struct BokehBurstLayers {
     /// Keyframes per pulse: two for each of the clip's 13 frames.
@@ -20,22 +21,23 @@ struct BokehBurstLayers {
     let duration: Double
     let shapes: [BokehShape]?
     let palette: BokehPalette
-    private let begin = CACurrentMediaTime()
+    private let begin: CFTimeInterval
 
-    init(style: HighlightStyle) {
+    init(style: HighlightStyle, begin: CFTimeInterval = CACurrentMediaTime()) {
+        self.begin = begin
         burst = style.bokeh
         duration = style.pulseDuration
         shapes = style.bokehShapes
         palette = style.bokehPalette
     }
 
-    /// Adds one burst at `point` to `parent`, and removes it once it has played.
-    func add(to parent: CALayer, at point: CGPoint) {
+    /// Adds one burst at `point` to `parent`, and removes it once it has played. `seed` scatters its squares.
+    func add(to parent: CALayer, at point: CGPoint, seed: UInt64 = .random(in: .min ... .max)) {
         let burstLayer = CALayer()
         burstLayer.position = point
         CATransaction.begin()
         CATransaction.setCompletionBlock { burstLayer.removeFromSuperlayer() }
-        BokehBurst.tiles(seed: UInt64.random(in: .min ... .max), shapes: shapes).forEach { addTile($0, to: burstLayer) }
+        BokehBurst.tiles(seed: seed, shapes: shapes).forEach { addTile($0, to: burstLayer) }
         addMiddle(to: burstLayer)
         parent.addSublayer(burstLayer)
         CATransaction.commit()
@@ -57,11 +59,10 @@ struct BokehBurstLayers {
     private func middlePiece(width: Double, opacity: Double, blur: @escaping (Double) -> Double) -> PieceLayer {
         let piece = PieceLayer(room: burst.middle(at: 0).side, blur: blur(0), lineWidth: burst.middleLineWidth(at: 0) * width)
         piece.shape.strokeColor = palette.middle.cgColor(alpha: 1)
-        piece.setBlur(blur(0))
         play(piece.shape, "path") { piece.path(side: burst.middle(at: $0).side) }
         play(piece.shape, "lineWidth") { burst.middleLineWidth(at: $0) * width }
         play(piece.shape, "opacity") { burst.middle(at: $0).opacity * opacity }
-        play(piece.shape, Self.blurKey, value: blur)
+        soften(piece, blur)
         return piece
     }
 
@@ -84,12 +85,18 @@ struct BokehBurstLayers {
         let piece = PieceLayer(room: first.side, blur: first.blur + extraBlur, lineWidth: burst.lineWidth * width)
         piece.shape.fillColor = fill?.cgColor(alpha: 1)
         piece.shape.strokeColor = stroke?.cgColor(alpha: 1)
-        piece.setBlur(first.blur + extraBlur)
         play(piece.shape, "path") { piece.path(side: burst.place(tile, at: $0).square.side) }
         play(piece.shape, "position") { NSValue(point: burst.place(tile, at: $0).center) }
         play(piece.shape, "opacity") { burst.place(tile, at: $0).square.opacity * opacity }
-        play(piece.shape, Self.blurKey) { burst.place(tile, at: $0).square.blur + extraBlur }
+        soften(piece) { burst.place(tile, at: $0).square.blur + extraBlur }
         return piece
+    }
+
+    /// Blurs the layer by `blur` at each moment. Every blur of a burst is a share of its softness, so none is needed at 0.
+    private func soften(_ piece: PieceLayer, _ blur: @escaping (Double) -> Double) {
+        guard burst.softness > 0 else { return }
+        piece.setBlur(blur(0))
+        play(piece.shape, Self.blurKey, value: blur)
     }
 
     /// Plays `key` on `layer` through the burst, its value at each moment from `value`.

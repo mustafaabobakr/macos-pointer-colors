@@ -32,13 +32,20 @@ struct BatteryHistoryCard: View {
                         }
                     Spacer()
                     // The readings as saved, battery-history.json in the app's Application Support folder.
-                    Button("Open History File") { NSWorkspace.shared.open(BatteryHistoryStore().fileURL) }
+                    Button("Open History File", action: openFile)
                         .buttonStyle(.link)
                 }
             }
         }
         .featureSpot("battery-health")
         .animation(.reveal, value: model.batteryHistory.mice.count)
+    }
+
+    /// With the latest checks in it, which are saved apart.
+    private func openFile() {
+        let store = BatteryHistoryStore()
+        store.merge()
+        NSWorkspace.shared.open(store.fileURL)
     }
 
     /// The drain report's switch and, while it's on, when it suggests switching the mouse off.

@@ -160,9 +160,42 @@ final class UpdateCheckerTests: XCTestCase {
         XCTAssertNil(UpdateChecker.whatsNew(in: nil))
     }
 
+    /// The Downloads table is HTML and Markdown, which the update window would show as code.
+    func testWhatsNewStopsAtTheDownloadsTable() {
+        let body = """
+        - **One thing.** Details.
+
+        The full history is in [CHANGELOG.md](https://x/CHANGELOG.md).
+
+        ### Downloads
+
+        | Platform | Link |
+        |---|---|
+        | <picture><img src="https://x/apple.svg" alt=""></picture> macOS | [Download](https://x/Pointer-Colors.dmg) |
+
+        **Full Changelog**: https://x/compare/v1...v2
+
+        **Updating from 0.3.x:** open the menu.
+
+        **Install:** open the DMG.
+        """
+        XCTAssertEqual(UpdateChecker.whatsNew(in: body),
+                       "- **One thing.** Details.\n\nThe full history is in [CHANGELOG.md](https://x/CHANGELOG.md).")
+        XCTAssertNil(UpdateChecker.whatsNew(in: "### Downloads\n\n| Platform |"))
+    }
+
     func testMissingReleasesAndErrors() {
         XCTAssertEqual(UpdateChecker.result(data: Data(), status: 404, current: "0.1.0"), .noReleases)
         XCTAssertEqual(UpdateChecker.result(data: Data(), status: 500, current: "0.1.0"), .failed("GitHub answered 500."))
+    }
+}
+
+final class ChangelogPageTests: XCTestCase {
+    func testEachReleaseLinksToItsTagOnGitHub() {
+        let changelog = Changelog(markdown: "# Changelog\n\n## 0.11.2 — 2027-01-02\n\n- **One.** A.\n\n## 0.1.0\n\n- **First.** B.")
+        XCTAssertEqual(changelog.releases.map(\.page.absoluteString),
+                       ["https://github.com/mustafaabobakr/macos-pointer-colors/releases/tag/v0.11.2",
+                        "https://github.com/mustafaabobakr/macos-pointer-colors/releases/tag/v0.1.0"])
     }
 }
 

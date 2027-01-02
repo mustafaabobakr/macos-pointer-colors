@@ -82,4 +82,13 @@ final class FrostBurstTests: XCTestCase {
         XCTAssertEqual(reread.frostColors(for: .featured), .tinted(PointerPair.featured.highlightColor))
         XCTAssertEqual(style.pulseRadius, style.frost.reach)
     }
+
+    /// Each shard's glow is given its outline, or macOS works it out from the shard's pixels on every frame.
+    func testEveryShardsGlowHasItsOutline() {
+        let parent = CALayer()
+        FrostBurstLayers(style: HighlightStyle()).add(to: parent, at: .zero, flash: true, shards: 12, seed: 7)
+        let shards = (parent.sublayers?.first?.sublayers ?? []).compactMap { $0 as? CAShapeLayer }.filter { $0.fillColor != nil }
+        XCTAssertEqual(shards.count, 12)
+        XCTAssertTrue(shards.allSatisfy { $0.shadowPath != nil && $0.shadowPath == $0.path })
+    }
 }

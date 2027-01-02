@@ -236,4 +236,18 @@ final class BokehBurstTests: XCTestCase {
         try backup.restore(from: data)
         XCTAssertEqual(PointerHighlight(defaults: defaults).bokehSpeed, 0.8)
     }
+
+    /// A blur filter of 0 takes graphics time for nothing. Any blur at all still needs one on every square.
+    func testOnlyABlurredBurstHasBlurFilters() {
+        for (blur, filtered) in [(0.0, false), (0.1, true), (1, true)] {
+            var style = HighlightStyle()
+            style.bokehBlur = blur
+            let parent = CALayer()
+            BokehBurstLayers(style: style).add(to: parent, at: .zero, seed: 7)
+            let pieces = parent.sublayers?.first?.sublayers ?? []
+            XCTAssertGreaterThan(pieces.count, 3)
+            XCTAssertTrue(pieces.allSatisfy { ($0.filters?.count == 1) == filtered }, "Blur \(blur)")
+            XCTAssertTrue(pieces.allSatisfy { ($0.animation(forKey: "filters.blur.inputRadius") != nil) == filtered }, "Blur \(blur)")
+        }
+    }
 }
