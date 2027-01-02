@@ -13,6 +13,17 @@ final class StressMovesTests: XCTestCase {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["POINTER_STRESS_MOVES"] != nil, "Set POINTER_STRESS_MOVES=1 to let it nudge the pointer")
         try XCTSkipUnless(AXIsProcessTrusted(), "Needs Accessibility")
         NSApplication.shared.setActivationPolicy(.accessory)
+        everyone = Downstream()
+    }
+
+    /// Everything that moved the pointer during a test.
+    private var everyone: Downstream?
+
+    /// Someone using the mouse meanwhile spoils the test, pass or fail: run it again when this isn't 0.
+    override func tearDown() async throws {
+        guard let everyone else { return }
+        everyone.stop()
+        Stress.report("moves.from a real mouse during \(name)", ["count": Double(everyone.seen.filter { $0.type == .mouseMoved && $0.sender != getpid() }.count)])
     }
 
     /// Runs the run loop only when something arrives, as the app does.
@@ -180,7 +191,7 @@ final class StressMovesTests: XCTestCase {
 
     /// The mouse events that reach apps, as the last listener in line sees them, on a thread of its own.
     private final class Downstream: @unchecked Sendable {
-        struct Seen { let type: CGEventType, location: CGPoint, mark: Int64, at: TimeInterval }
+        struct Seen { let type: CGEventType, location: CGPoint, mark: Int64, sender: pid_t, at: TimeInterval }
         private let lock = NSLock()
         private var all: [Seen] = []
         private var loop: CFRunLoop?
@@ -191,7 +202,8 @@ final class StressMovesTests: XCTestCase {
             let mask = [CGEventType.mouseMoved, .scrollWheel].reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
             let thread = Thread { [self] in
                 let callback: CGEventTapCallBack = { _, type, event, context in
-                    let seen = Seen(type: type, location: event.location, mark: event.getIntegerValueField(.eventSourceUserData), at: ProcessInfo.processInfo.systemUptime)
+                    let seen = Seen(type: type, location: event.location, mark: event.getIntegerValueField(.eventSourceUserData),
+                                    sender: pid_t(event.getIntegerValueField(.eventSourceUnixProcessID)), at: ProcessInfo.processInfo.systemUptime)
                     let me = Unmanaged<Downstream>.fromOpaque(context!).takeUnretainedValue()
                     me.lock.withLock { me.all.append(seen) }
                     return Unmanaged.passUnretained(event)
