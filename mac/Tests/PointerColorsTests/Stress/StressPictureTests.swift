@@ -1,5 +1,6 @@
 import AppKit
 import Metal
+import SwiftUI
 import XCTest
 @testable import PointerColors
 
@@ -118,6 +119,71 @@ final class StressPictureTests: XCTestCase {
             try Data(bytes: XCTUnwrap(picture.bitmapData), count: picture.bytesPerRow * picture.pixelsHigh)
                 .write(to: folder.appending(path: "page-\(state)-\(name)-\(picture.pixelsWide)x\(picture.pixelsHigh).bgra"))
         }
+    }
+
+    /// Pages whose hidden rows come and go, in Preferences' own window: everything off, switched on, off and on again, with a picture
+    /// of each once it has settled, and the page's height at every frame on the way.
+    func testReveals() throws {
+        _ = StressUITests.runsWithoutABundle
+        UserDefaults.standard.register(defaults: ["lastUpdateCheck": Date.now])
+        CommandLine.arguments.append(ScreenshotRenderer.flag)
+        let model = AppModel()
+        model.tracksBatteryHistory = false
+        _ = model.automation
+        // From here on the pages behave as they do in the app.
+        CommandLine.arguments.removeAll { $0 == ScreenshotRenderer.flag }
+        for tab in [PreferencesTab.ring, .pulse, .laser, .press, .battery, .appearance] {
+            switchAll(model, on: false)
+            let window = NSWindow(contentViewController: NSHostingController(rootView: PreferencesView(model: model, tab: tab)))
+            window.isReleasedWhenClosed = false
+            (window.alphaValue, window.ignoresMouseEvents, window.appearance) = (0.02, true, NSAppearance(named: .darkAqua))
+            window.setContentSize(CGSize(width: 1_100, height: 1_000))
+            window.orderFrontRegardless()
+            // POINTER_STRESS_HURRY: the first switch comes before the hidden rows were made ahead.
+            Stress.pump(ProcessInfo.processInfo.environment["POINTER_STRESS_HURRY"] == nil ? 3 : 0.5)
+            try writePage(window, named: "\(tab.rawValue)-1-off")
+            for (step, isOn) in [(2, true), (3, false), (4, true)] {
+                let heights = heights(of: window) { withAnimation(.reveal) { self.switchAll(model, on: isOn) } }
+                try writePage(window, named: "\(tab.rawValue)-\(step)-\(isOn ? "on" : "off")")
+                let text = heights.map { String(format: "%.1f\t%.1f", $0.ms, $0.height) }.joined(separator: "\n")
+                try Data(text.utf8).write(to: folder.appending(path: "\(tab.rawValue)-\(step).heights"))
+            }
+            window.close()
+            window.contentViewController = nil
+        }
+    }
+
+    private func switchAll(_ model: AppModel, on isOn: Bool) {
+        let highlight = model.highlight, battery = model.battery
+        (highlight.pulseOn, highlight.laserOn, highlight.showsRing, highlight.shrinksOnPress) = (isOn, isOn, isOn, isOn)
+        (highlight.pulseShowsHold, highlight.laserShotOn, highlight.laserNeedsKeys, highlight.pulseOutlined) = (isOn, isOn, isOn, isOn)
+        (battery.alertsOn, battery.remindsAgain) = (isOn, isOn)
+        model.menuTint = isOn ? MenuTint.allCases.last! : .none
+    }
+
+    private func pageHeight(_ window: NSWindow) -> CGFloat {
+        func scrolls(_ view: NSView?) -> [NSScrollView] { guard let view else { return [] }; return ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrolls) }
+        return scrolls(window.contentView).max { $0.frame.width < $1.frame.width }?.documentView?.frame.height ?? 0
+    }
+
+    /// The page's height at every change for a second after `change`.
+    private func heights(of window: NSWindow, after change: () -> Void) -> [(ms: Double, height: CGFloat)] {
+        let start = CACurrentMediaTime()
+        var all = [(ms: 0.0, height: pageHeight(window))]
+        change()
+        while CACurrentMediaTime() - start < 0.9 {
+            Stress.pump(0.002)
+            let height = pageHeight(window)
+            if height != all.last?.height { all.append(((CACurrentMediaTime() - start) * 1_000, height)) }
+        }
+        return all
+    }
+
+    private func writePage(_ window: NSWindow, named name: String) throws {
+        let view = try XCTUnwrap(window.contentView), picture = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        try Data(bytes: XCTUnwrap(picture.bitmapData), count: picture.bytesPerRow * picture.pixelsHigh)
+            .write(to: folder.appending(path: "reveal-\(name)-\(picture.bytesPerRow / 4)x\(picture.pixelsHigh).bgra"))
     }
 
     /// Each way to enlarge, several frames in a row so any kept pictures are used again: at every amount of zoom, near the edges and

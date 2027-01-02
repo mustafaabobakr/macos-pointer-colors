@@ -218,6 +218,39 @@ final class StressUITests: XCTestCase {
         window.close()
     }
 
+    /// Every search result opened from another page, with everything switched off, so many cards they point at are hidden: how far down
+    /// each leaves its page. Two versions of the app should print the same lines.
+    func testWhereSearchResultsLead() throws {
+        let model = model()
+        (model.highlight.pulseOn, model.highlight.laserOn, model.highlight.showsRing, model.highlight.shrinksOnPress) = (false, false, false, false)
+        // One setting of every card.
+        let all = Dictionary(SettingsSearch.items.map { ($0.anchor ?? "", $0) }) { first, _ in first }.values.sorted { $0.id < $1.id }
+        XCTAssertGreaterThan(all.count, 8)
+        for result in all {
+            let window = open(.about)
+            window.setContentSize(CGSize(width: 1_100, height: 520))
+            Stress.pump(0.2)
+            let field = try XCTUnwrap(find(NSTextField.self, in: window.contentView) { $0.isEditable }), watcher = find(PreferencesEvents.WatcherView.self, in: window.contentView)
+            window.makeFirstResponder(field)
+            let editor = try XCTUnwrap(window.fieldEditor(true, for: field) as? NSTextView)
+            editor.insertText(result.title, replacementRange: editor.selectedRange())
+            Stress.pump(0.1)
+            let found = SettingsSearch.results(for: result.title)
+            for _ in 0..<(found.firstIndex { $0.id == result.id } ?? 0) { _ = watcher?.handlers?.moveResult(1) }
+            _ = watcher?.handlers?.openResult()
+            Stress.pump(0.9)
+            let page = scrollViews(in: window.contentView).max { $0.frame.width < $1.frame.width }
+            print("SEARCH\t\(result.anchor ?? "-")\tscrolled=\(Int(page?.documentVisibleRect.minY ?? -1))\tof=\(Int(page?.documentView?.frame.height ?? -1))")
+            window.close()
+            window.contentViewController = nil
+        }
+    }
+
+    private func scrollViews(in view: NSView?) -> [NSScrollView] {
+        guard let view else { return [] }
+        return ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap { scrollViews(in: $0) }
+    }
+
     /// Does `step` `count` times, drawing after each, and returns the longest one's milliseconds.
     private func longest(of count: Int, in window: NSWindow, pause: Double, _ step: (Int) -> Void) -> Double {
         (0..<count).reduce(0.0) { longest, index in
