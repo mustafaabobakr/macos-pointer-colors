@@ -36,19 +36,22 @@ struct DrainReport: Equatable {
     /// `useHoursPerDay` is the hours in use in an average day; without it, it's taken from the
     /// time the drops cover.
     init?(steps all: [DrainStep], useHoursPerDay hours: Double? = nil) {
-        let steps = Self.measured(all)
-        guard steps.count >= Self.minimumSteps else { return nil }
-        let use = steps.map { $0.inUse / 3_600 }, idle = steps.map { $0.idle / 3_600 }
-        let drop = steps.map { Double($0.drop) }
-        guard let rates = Self.fit(drop: drop, use: use, idle: idle) else { return nil }
-        let explained = rates.use * use.reduce(0, +) + rates.idle * idle.reduce(0, +)
-        let scale = drop.reduce(0, +) / explained
-        self.steps = steps.count
+        var totals = DrainTotals()
+        for step in Self.measured(all) { totals.add(step) }
+        self.init(totals: totals, useHoursPerDay: hours)
+    }
+
+    /// The same from drops already added up, so the report at each midnight needs only the drops since the last one.
+    init?(totals: DrainTotals, useHoursPerDay hours: Double?) {
+        guard totals.steps >= Self.minimumSteps, let rates = Self.fit(totals) else { return nil }
+        let explained = rates.use * totals.use + rates.idle * totals.idle
+        let scale = totals.drop / explained
+        steps = totals.steps
         inUsePerHour = rates.use * scale
         idlePerHour = rates.idle * scale
-        useHoursPerDay = hours ?? 24 * use.reduce(0, +) / (use.reduce(0, +) + idle.reduce(0, +))
-        totalInUse = use.reduce(0, +) * 3_600
-        totalIdle = idle.reduce(0, +) * 3_600
+        useHoursPerDay = hours ?? 24 * totals.use / (totals.use + totals.idle)
+        totalInUse = totals.use * 3_600
+        totalIdle = totals.idle * 3_600
     }
 
     /// Finished drops whose time in use was recorded.
@@ -67,17 +70,36 @@ struct DrainReport: Equatable {
 
     /// The two rates, from the normal equations. An idle rate below zero is noise: it's taken as
     /// none, and the drops are put down to use alone.
-    private static func fit(drop: [Double], use: [Double], idle: [Double]) -> (use: Double, idle: Double)? {
-        let uu = dot(use, use), ii = dot(idle, idle), ui = dot(use, idle)
-        let du = dot(drop, use), di = dot(drop, idle)
+    private static func fit(_ totals: DrainTotals) -> (use: Double, idle: Double)? {
+        let (uu, ii, ui, du, di) = (totals.useUse, totals.idleIdle, totals.useIdle, totals.dropUse, totals.dropIdle)
         let det = uu * ii - ui * ui
         guard det > 0 else { return nil }
         let a = (du * ii - di * ui) / det, b = (di * uu - du * ui) / det
         if b < 0 { return uu > 0 ? (du / uu, 0) : nil }
         return a > 0 ? (a, b) : nil
     }
+}
 
-    private static func dot(_ x: [Double], _ y: [Double]) -> Double { zip(x, y).reduce(0) { $0 + $1.0 * $1.1 } }
+/// What a report needs from its measured drops, added up one at a time: how many, their hours and percents, and the
+/// products the fit is made from.
+struct DrainTotals {
+    private(set) var steps = 0
+    /// Hours in use and idle, and percent drained.
+    private(set) var use = 0.0, idle = 0.0, drop = 0.0
+    private(set) var useUse = 0.0, idleIdle = 0.0, useIdle = 0.0, dropUse = 0.0, dropIdle = 0.0
+
+    mutating func add(_ step: DrainStep) {
+        let hours = (use: step.inUse / 3_600, idle: step.idle / 3_600), percent = Double(step.drop)
+        steps += 1
+        use += hours.use
+        idle += hours.idle
+        drop += percent
+        useUse += hours.use * hours.use
+        idleIdle += hours.idle * hours.idle
+        useIdle += hours.use * hours.idle
+        dropUse += percent * hours.use
+        dropIdle += percent * hours.idle
+    }
 }
 
 /// Something the report suggests.

@@ -108,6 +108,61 @@ final class DrainReportTests: XCTestCase {
         XCTAssertNil(mouse.useHoursPerDay(before: midnight - 2 * 86_400, days: 3, calendar: calendar), "No use recorded before it")
     }
 
+    /// Charges over about `readings` drops, 4 hours apart, each with its own share of use.
+    private func longLog(_ readings: Int, endingAt end: Date) -> MouseHistory {
+        var mouse = MouseHistory(id: "mx", name: "MX", checkedAt: end)
+        for index in 0..<readings {
+            let place = index % 91, date = end - Double(readings - index) * 4 * 3_600
+            let use = 4 * 3_600 * (0.15 + Double(index * 7 % 11) * 0.06)
+            mouse.readings.append(BatteryReading(date: date, until: place == 0 ? date + 3_600 : nil, level: 100 - place, isCharging: place == 0,
+                                                 state: .inUse, inUseSeconds: use, idleSeconds: 4 * 3_600 - use))
+        }
+        return mouse
+    }
+
+    /// Every estimate against the report worked out for its midnight alone, to the last bit.
+    private func assertEstimatesMatchReports(_ mouse: MouseHistory, now: Date, calendar: Calendar, line: UInt = #line) {
+        for (days, useDays) in [(30, 3), (180, 30)] {
+            let today = calendar.startOfDay(for: now)
+            let alone = (0...days).reversed().compactMap { back -> DrainEstimate? in
+                let day = calendar.date(byAdding: .day, value: -back, to: today)!
+                return mouse.drainReport(asOf: day, useDays: useDays, calendar: calendar).map { DrainEstimate(day: day, report: $0) }
+            }
+            XCTAssertEqual(mouse.drainEstimates(days: days, useDays: useDays, calendar: calendar, now: now), alone, line: line)
+        }
+    }
+
+    func testEstimatesAreTheReportsOfTheirMidnights() {
+        var calendar = Calendar(identifier: .gregorian)
+        // Clocks go forward and back within these 180 days.
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let now = Date(timeIntervalSince1970: 1_797_000_000)
+        for readings in [0, 9, 60, 500] { assertEstimatesMatchReports(longLog(readings, endingAt: now), now: now, calendar: calendar) }
+        XCTAssertFalse(longLog(500, endingAt: now).drainEstimates(days: 180, calendar: calendar, now: now).isEmpty)
+    }
+
+    func testEstimatesSurviveAClockSetBack() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_797_000_000)
+        var mouse = longLog(400, endingAt: now)
+        // The Mac's clock was three days fast for a while, so these come before the ones they follow.
+        for index in 200..<230 {
+            let reading = mouse.readings[index]
+            mouse.readings[index] = BatteryReading(date: reading.date + 3 * 86_400, until: reading.until, level: reading.level, isCharging: reading.isCharging,
+                                                   state: reading.state, inUseSeconds: reading.inUseSeconds, idleSeconds: reading.idleSeconds)
+        }
+        assertEstimatesMatchReports(mouse, now: now, calendar: calendar)
+    }
+
+    /// The chart's estimates are worked out while the page draws: each day going through the whole log took a second.
+    func testHalfAYearOfEstimatesCostsAboutOneReport() {
+        let now = Date(timeIntervalSince1970: 1_797_000_000), mouse = longLog(2_000, endingAt: now), clock = ContinuousClock()
+        let one = (0..<3).map { _ in clock.measure { _ = mouse.drainReport(asOf: now) } }.min()!
+        let all = (0..<3).map { _ in clock.measure { _ = mouse.drainEstimates(days: 180, now: now) } }.min()!
+        XCTAssertLessThan(all, one * 20, "180 days took \(all), one report \(one)")
+    }
+
     func testIdleThresholdsReadPlainly() {
         XCTAssertEqual(IdleTipThreshold.allCases.map(\.share), [0.15, 0.25, 0.40])
         XCTAssertEqual(IdleTipThreshold.above25.title, "Over 25% of the drain")
