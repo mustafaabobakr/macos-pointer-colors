@@ -4,8 +4,8 @@ import SwiftUI
 
 /// The preview's ring, played by Core Animation like the real one (PointerLocator).
 ///
-/// Drawn in SwiftUI, every frame sent SwiftUI through the page again, 120 times a second: half a processor core, also
-/// while its rows were hidden and after the window closed. Core Animation takes nothing from the app between changes.
+/// Drawn in SwiftUI, every frame sent SwiftUI through the page again, 120 times a second, also while its
+/// rows were hidden and after the window closed: 14 to 18% of a processor core in the app for as long as it ran. Core Animation takes nothing from the app between changes.
 struct LocatorRing: NSViewRepresentable {
     let look: LocatorLook
     let pair: PointerPair
