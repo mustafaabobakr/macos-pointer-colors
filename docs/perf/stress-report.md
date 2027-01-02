@@ -2,14 +2,15 @@
 
 2027-01-02 · measured at commit `f5a7379` · Release build · Apple M4 Max, macOS 27.3.1, 3 displays (two 4K, one built-in)
 
-**15 of the 18 items are applied** on `perf-report-2027-01-02`, each in a commit of its own. Three are left as they are (6, 7 and 11), because every way
-found to speed them up changes something you can see or lose.
+**17 of the 18 items are applied** on `perf-report-2027-01-02`, each in a commit of its own. Item 11 is left as it is, because every way found to speed it up
+loses something.
 
 ![Before and after of every applied fix](perf-report-2027-01-02.png)
 
 ## Applied
 
-Every fix had to leave the app doing exactly what it did. Where one of the proposals below would not have, it was built another way.
+Every fix had to leave the app doing exactly what it did. Where one of the proposals below would not have, it was built another way. Items 6 and 7 are the
+exception: their edges differ by a shade, which was looked at side by side and accepted.
 
 | # | Fix | Before | After | How it was checked against the old code |
 |---|---|---|---|---|
@@ -18,6 +19,8 @@ Every fix had to leave the app doing exactly what it did. Where one of the propo
 | 3 | Laser screenshots become PNGs off the main thread | 98.6 ms standing still | 3.3 ms | Same file to the byte; the newest stays on the clipboard; quitting finishes them |
 | 4 | Plain moves are heard only while one matters | 864 K instructions a move | 82 K | The hole under the pointer still follows while a pulse fades |
 | 5 | A long laser trail draws only its newest stretch again | 2.02 ms a point, +608 MB in a second | 0.063 ms, +4 MB | 48 finished trails identical to the pixel. **While one longer than 97 points grows**, up to about 300 edge pixels of 1.5 million, where it crosses itself, are more than 8 of 255 levels apart, and a see-through part can be off by 1. That ends when the button comes up, before the screenshot and the fade |
+| 6 | Frost: each shard's glow is given its outline | 503 ms of graphics time a second at 20 clicks a second | 287 ms | **Not identical:** the glow differs by up to 19 of 255 levels at a shard's edge. Not visible at 8× zoom |
+| 7 | Bokeh: no blur filter with Blur at 0 | 340 ms a second | 214 ms | **Not identical:** curved edges differ by up to 63 of 255 levels. Not visible at 8× zoom. With any blur, 21 pictures are identical |
 | 8 | Hover focus no longer makes moves wait | 4.3 ms behind a busy app | 0.5 ms, as with it off | Clicks and keys still wait, as they may change the focus. A move that arrives after the click that followed it is left out |
 | 9 | Hidden settings rows are made after the page is up | Pulse opens in 446 ms, Smart zoom in 439, 100 switches take 11.3 s | 109 ms, 117 ms, 6.0 s | 24 pictures of pages closed, opened, closed and opened again identical; rows start to open after the same 90 ms; 36 search results lead to the same place |
 | 10 | The menu's size slider updates only what shows the size | 8,255 M instructions for 100 steps | 4,538 M | 30 pictures identical |
@@ -29,6 +32,9 @@ Every fix had to leave the app doing exactly what it did. Where one of the propo
 | 17 | Smart zoom sharpens in strips | Sharp 513 MB, Sharper 548, MetalFX 784 | 449, 485, 705 | 360 pictures identical, same graphics time |
 | 18 | The live pointer sizes go through a lock | 5 data races; the size jumped back up in 60 of 60 tries | none, 0 of 60 | Thread Sanitizer, with stand-ins for macOS |
 
+**6 and 7, the figures.** They are the middle of three rounds in turn, with other things on screen that took about 145 ms a second of each. With that taken off, Frost
+goes from about 361 to 126 and Bokeh from 174 to 73.
+
 **18 was a real bug.** A size above 4× and straight back down could leave the big one remembered, and the next pair you picked brought it back. In the test the two changes
 came back to back; a slider moved by hand leaves more time between them, so it would be rare.
 
@@ -37,12 +43,10 @@ too. That is why two earlier attempts found nothing to save.
 
 **1, and the test's figures.** The stress test reads 51.5% of a core for item 1; the app itself used 14 to 18%. Read the suite's processor and power figures as comparisons.
 
-## Left as they are
+## Left as it is
 
 | # | What was tried | Why not |
 |---|---|---|
-| 6 | Frost: giving each glow its outline takes the graphics time from 385 to 112 ms a second | The glow differs by up to 19 of 255 levels at a shard's edge. Not visible at 8× zoom, but not the same |
-| 7 | Bokeh with Blur at 0: leaving the filter out takes it from 130 to 71 ms a second | Curved edges differ by up to 63 levels, also not visible at 8×. Two ways that keep every pixel save nothing |
 | 11 | Letting the closed Preferences window go saves 20 of 113 MB | Opening it again takes 108 ms or more instead of 8, and the scroll position, search text and a half-typed pair are lost. It doesn't grow: the same after visiting every page six times |
 
 ## The short version
@@ -63,8 +67,8 @@ As written before anything was applied. What was done, and how, is in the tables
 | 3 ✅ | Laser screenshots. `System/LaserShot.swift:90` | CPU (hitch) | A 4K picture is turned into a PNG on the main thread: **101 ms** standing still, about 12 frames at 120 Hz | Encode on another thread (`@concurrent`), then copy, save and open on the main actor | **Measured:** 101 → 2.4 ms longest gap | Two quick drawings could finish out of order and leave the older one on the clipboard. Quitting during an encode loses the file | `testMainThreadGaps`; new test: two shots in a row, the last one wins |
 | 4 ✅ | Highlight on, nothing drawn. `System/HighlightOverlay.swift:61` | CPU, Energy | Every mouse move wakes the app, even when nothing follows the pointer. **957 to 997 K instructions a move, 9 to 10% CPU at 1,000 Hz** | Listen to plain moves only while a ring, a dot or a fading effect is on screen | **Measured:** 997 → 83 K, the same as with nothing on | The hole that lets Shottr and CleanShot find the window below must still follow while a pulse fades. Dot modes. Moves without Accessibility | `StressMovesTests`, `testClickStorm`, `PointerHoleMaskTests`; window capture by hand in Shottr during a pulse |
 | 5 ✅ | Laser, GoodNotes look. `System/LaserLayerView.swift:162`, `System/LaserRibbon.swift:98` | CPU, Memory | Each new point copies and sends the whole stroke again (O(n²)). At 4,000 points, about 32 s of drawing: **1.70 ms a point, +612 MB in a second, 977 MB in all** | Keep finished pieces of 96 points and redraw only the newest | **Measured:** 1.70 → 0.055 ms (31×), +612 → +8 MB (77×), 977 → 75 MB | **Not pixel-identical:** edge smoothing differs where strokes cross, over 32 levels on 827 of 1.99 million drawn pixels. Not visible side by side. Pair change mid-stroke. Two `HotPathTests` read the old layer structure and need updating | `StressPictureTests/testLaser` (24 pictures) with an agreed limit; `testLaserStrokeGrowsLonger` |
-| 6 | Frost clicks. `System/FrostBurstLayers.swift:109` | Energy (graphics) | Each shard's glow is worked out from its pixels on every frame. 20 clicks a second with 12 shards: **385 ms of graphics time a second**, window server +46 points | Give each glow its known outline (`shadowPath`) | **Measured:** 385 → 112 ms (3.4×) | The glow could differ by a hair at a shard's edge. Not compared yet, because shards are random | New picture test with a fixed seed |
-| 7 | Bokeh with Blur at 0. `System/BokehBurstLayers.swift:134` | Energy (graphics) | A blur filter of radius 0 is still added and animated on every square: **165 ms a second** | Add the filter only when there's blur | **Measured:** 165 → 52 ms (3.2×). No change with blur on | None found. Dragging Blur from 0 upward takes effect on the next click, as now | `testClickStorm` (Bokeh without blur); picture at 0 and 0.1 |
+| 6 ✅ | Frost clicks. `System/FrostBurstLayers.swift:109` | Energy (graphics) | Each shard's glow is worked out from its pixels on every frame. 20 clicks a second with 12 shards: **385 ms of graphics time a second**, window server +46 points | Give each glow its known outline (`shadowPath`) | **Measured:** 385 → 112 ms (3.4×) | The glow could differ by a hair at a shard's edge. Not compared yet, because shards are random | New picture test with a fixed seed |
+| 7 ✅ | Bokeh with Blur at 0. `System/BokehBurstLayers.swift:134` | Energy (graphics) | A blur filter of radius 0 is still added and animated on every square: **165 ms a second** | Add the filter only when there's blur | **Measured:** 165 → 52 ms (3.2×). No change with blur on | None found. Dragging Blur from 0 upward takes effect on the next click, as now | `testClickStorm` (Bokeh without blur); picture at 0 and 0.1 |
 | 8 ✅ | Hover focus. `Model/HoverFocus.swift:67` | Latency | Its hook never changes an event, yet macOS makes every move, click **and key press** wait for the app's answer | `onlyWatches: true`, as Highlight got in 0.11.2 | **Static Estimate:** the same switch took Highlight's waiting from 5.7 to 0.03 ms (p90, under load, 2027-01-02) | A listening tap for keys may ask for Input Monitoring. A key could reach the app just before the hook sees it | Mac with Accessibility only; `HoverFocusTests`; type while crossing windows |
 | 9 ✅ | Hidden settings rows. `Views/Reveal.swift:17` | CPU | Rows that aren't shown are still built and measured: 21% of the time in page switching. 100 switches take **11.0 s** | Build them the first time they show, then keep them | **Measured:** 11.0 → 8.3 s (1.3×); Zoom page opens in 374 → 115 ms | The first reveal could pop instead of opening smoothly. Nested reveals | `testPages` (30 identical); watch each reveal once by hand; `testTypingAndSwitching` |
 | 10 ✅ | Size slider in the menu. `Views/MenuContentView.swift:24,67` | CPU | The menu's `body` reads the size, so each step runs the whole menu, pair grid included: **79% CPU** while dragging | Small views that read the size themselves | **Measured:** 1.8× fewer instructions, 79 → 63% CPU | None found; the same views in the same order | `testPages` (menu identical); `testMenuOpenedAgainAndAgain` |
