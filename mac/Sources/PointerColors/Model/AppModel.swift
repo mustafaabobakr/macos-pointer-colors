@@ -206,11 +206,13 @@ final class AppModel {
 
     // MARK: Reading the system
 
-    func refreshFromSystem() {
+    /// `canWrite` is known right after a write that worked. Asking macOS again then ran Apple's `defaults` tool once more, without
+    /// Full Disk Access, before the change showed in the app.
+    func refreshFromSystem(canWrite: Bool? = nil) {
         let colors = pointer.currentColors()
         appliedPair = library.pair(matching: colors.outline, fill: colors.fill)
         scale = pointer.currentScale()
-        needsFullDiskAccess = !pointer.canWriteSettings()
+        needsFullDiskAccess = !(canWrite ?? pointer.canWriteSettings())
         launchAtLogin = settings.launchAtLogin
         syncSelection()
         updateStatus()
@@ -281,7 +283,7 @@ final class AppModel {
             settings.lastAppliedPairID = nil
             settings.lastAppliedScale = nil
             automation.resetAllDisplaySizes()
-            refreshFromSystem()
+            refreshFromSystem(canWrite: true)
         } catch {
             fail(error)
         }
@@ -472,7 +474,7 @@ final class AppModel {
             try pointer.apply(pair)
             settings.lastAppliedPairID = pair.id
             if settings.playSoundOnApply { playApplySound() }
-            refreshFromSystem()
+            refreshFromSystem(canWrite: true)
         } catch {
             fail(error)
         }
